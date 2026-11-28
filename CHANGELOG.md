@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.4.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.3.0...v2.4.0) (2026-11-28)
+
+
+### Features
+
+* run alint with the shared ruleset instead of jubstaa-doctor ([#35](https://github.com/Jubstaaa/deploy-actions/issues/35)) ([44b2d11](https://github.com/Jubstaaa/deploy-actions/commit/44b2d11c3faa379a561da0c0bf7bc0d6a4029bed))
+
 ## [2.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.2.0...v2.3.0) (2026-11-28)
 
 
