@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.5.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.4.0...v2.5.0) (2026-11-28)
+
+
+### Features
+
+* repository checks follow the latest shared ruleset by default ([#38](https://github.com/Jubstaaa/deploy-actions/issues/38)) ([3eda2e3](https://github.com/Jubstaaa/deploy-actions/commit/3eda2e385cd55525c724f16918740f2a2c88995b))
+
 ## [2.4.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.3.0...v2.4.0) (2026-11-28)
 
 
