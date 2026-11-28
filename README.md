@@ -153,6 +153,26 @@ Each step runs the project's own `package.json` script, so the tool's version an
 
 The job has `contents: read` only, checks out without persisting credentials, and uses its own concurrency group (cancelled on a newer push to the same pull request). Turning a step off is for a step that has nothing to check, never for a failing one: fix it or commit a baseline.
 
+## `release-please`
+
+Opens and merges the release pull request from the conventional commits on `main`, with a token that starts workflows:
+
+```yaml
+jobs:
+    release-please:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            pull-requests: write
+        steps:
+            - uses: Jubstaaa/deploy-actions/release-please@<sha>
+              with:
+                  app-id: ${{ vars.APP_ID }}
+                  private-key: ${{ secrets.APP_PRIVATE_KEY }}
+```
+
+The token is minted from the `jubstaa-release` GitHub App, narrowed to contents and pull requests, and lasts an hour. A pull request opened with `GITHUB_TOKEN` starts no workflows, so its required checks would never report; one opened with a personal access token works but never expires. `release-type` defaults to `node`. With `major-tag: 'true'` each release also moves `v1` (or `v2`) onto it, for an action people pin by its major. The outputs are `released`, `tag` and `major`, for a later job that publishes. The tag it creates starts any workflow that listens for tags, which `GITHUB_TOKEN` would not.
+
 ## `doctor` (reusable workflow)
 
 Only the repository checks of the gate, for a project that has its own CI and wants no more than that:
