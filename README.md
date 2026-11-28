@@ -148,7 +148,7 @@ Each step runs the project's own `package.json` script, so the tool's version an
 | `format`, `lint`, `typecheck`, `test`, `audit`, `knip`, `jscpd`, `depcruise`, `build`, `trivy`, `actionlint` | `true` | turn one step off, e.g. `build: false` for a package with nothing to build |
 | `trivy-skip-dirs` | installed and built output | comma-separated globs Trivy skips |
 | `doctor` | `true` | run alint over the repository: `LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML |
-| `config-version` | `^2.2.0` | version range of `@jubstaa/config` the alint ruleset comes from |
+| `config-version` | `latest` | version or range of `@jubstaa/config` the alint ruleset comes from; the default follows the shared standard as it changes |
 | `gitleaks` | `false` | scan the git history for committed secrets; also deepens the checkout, since it reads commits rather than the working tree |
 | `scripts` | `''` | extra `package.json` script names, one per line, run after the standard ones — for checks only this project has |
 | `env` | `''` | extra environment for the script steps, as `KEY=value` lines; placeholders and flags only, never secrets (workflow inputs are recorded in the run log) |
@@ -183,7 +183,7 @@ Only the repository checks of the gate, for a project that has its own CI and wa
 jobs: { doctor: { uses: Jubstaaa/deploy-actions/.github/workflows/doctor.yml@<sha> } }
 ```
 
-The status check it reports is **`doctor / doctor`**. It runs [alint](https://alint.org) with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML). The alint binary is downloaded from its release at a pinned version and checked against a pinned SHA-256, and the ruleset is installed outside the repository, because `npx` inside a repository that has `overrides` fails with `EOVERRIDE`. alint runs with `--untrusted`, so the repository cannot make it run anything. `config-version` (default `^2.2.0`) picks the version range of `@jubstaa/config`.
+The status check it reports is **`doctor / doctor`**. It runs [alint](https://alint.org) with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML). The alint binary is downloaded from its release at a pinned version and checked against a pinned SHA-256, and the ruleset is installed outside the repository, because `npx` inside a repository that has `overrides` fails with `EOVERRIDE`. alint runs with `--untrusted`, so the repository cannot make it run anything. `config-version` (default `latest`, so a new rule reaches every repository without a pin bump) picks the version or range of `@jubstaa/config`.
 
 ### `pr-title` (reusable workflow)
 

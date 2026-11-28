@@ -77,7 +77,7 @@ on:
             config-version:
                 description: 'Version range of @jubstaa/config the alint ruleset comes from.'
                 type: string
-                default: '^2.2.0'
+                default: latest
             scripts:
                 description: >-
                     Extra package.json scripts to run after the standard ones,
