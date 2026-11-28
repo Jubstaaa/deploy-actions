@@ -2,7 +2,9 @@
 
 Composite GitHub Actions and a reusable quality-gate workflow shared by my apps and static sites on a droplet, so every app is checked and deployed the same way and a fix lands in one place.
 
-## `ssh`
+## Usage
+
+### `ssh`
 
 Writes an SSH config entry with a **pinned host key** (`StrictHostKeyChecking yes`): a spoofed host is refused instead of being trusted on first use, and no third-party action handles the private key.
 
@@ -18,7 +20,7 @@ Writes an SSH config entry with a **pinned host key** (`StrictHostKeyChecking ye
 
 Get the `known-hosts` value from a machine that already trusts the host (`ssh-keygen -F <host>`), not from `ssh-keyscan` in CI.
 
-## `compose`
+### `compose`
 
 Health-gated deploy with automatic rollback:
 
@@ -43,7 +45,7 @@ The compose service must use `image: <image>:${IMAGE_TAG:-latest}` and define a 
       # keep-images: 2       # image tags kept on the host, live + previous included
 ```
 
-### Deploy by digest
+#### Deploy by digest
 
 A tag can be re-pushed between the build that tested it and the deploy, so `tag` alone can ship an image nobody tested. Pass the tested image's digest as `image-digest` (`sha256:` + 64 hex characters, e.g. the `digest` output of `docker/build-push-action`, exposed as a job output):
 
@@ -79,7 +81,7 @@ Point `health-url` at an endpoint that reads the database (e.g. `http://127.0.0.
 
 Rollback by hand: re-run the deploy with an older commit SHA as `tag` (and its digest as `image-digest`, from that release's `release.env` or build log, to pin it). With the default `keep-images`, only the live and the previous tag stay on the host; an older tag is pulled from the registry again. For an app with SQLite, add `restore-snapshot: true` when that older release cannot run on the current schema (see below).
 
-### SQLite snapshots
+#### SQLite snapshots
 
 For apps that keep SQLite databases in `app-dir`, list them in `sqlite-snapshot` (one host path per line) and every release becomes safe to roll back across a migration:
 
@@ -104,7 +106,7 @@ For apps that keep SQLite databases in `app-dir`, list them in `sqlite-snapshot`
 - The app's container can write to its data directory, so the deploy never works there as root: a database or `-wal`/`-shm`/`-journal` file that is a symlink is refused, and `sqlite3`, the copy and the renames run as the database file's owner (`setpriv`). Run the container as a non-root user: for a root-owned database the online snapshot still runs as root while the container is up.
 - Snapshots are a rollback aid, not a backup: they live on the same disk. Keep the off-host backup.
 
-## `static`
+### `static`
 
 Atomic releases for static sites served from a directory (e.g. by Caddy's `file_server`):
 
@@ -126,7 +128,7 @@ The first run turns the existing site directory into the `initial` release.
 
 Rollback by hand: re-run the deploy for an older commit, or point the symlink at a kept release.
 
-## `quality-gate` (reusable workflow)
+### `quality-gate` (reusable workflow)
 
 The pull-request gate every project runs as its required `check`:
 
@@ -136,7 +138,7 @@ jobs: { check: { uses: Jubstaaa/deploy-actions/.github/workflows/quality-gate.ym
 
 The status check it reports is **`check / gate`** (`<caller job> / <called job>`): that is the context to require in the `protect-main` ruleset.
 
-Each step runs the project's own `package.json` script, so the tool's version and configuration stay in the project: `format:check`, `lint`, `typecheck`, `test`, `knip`, `jscpd`, `depcruise`, `build`, anything named in `scripts`, then `audit` last so a new advisory never hides author-fixable feedback. Besides those it runs [`jubstaa-doctor`](https://github.com/Jubstaaa/configs) over the repository (`LICENSE`, `README.md` with a title and a `## License` section, `package.json` fields, canonical script names, and no prose comments in YAML), `actionlint` (with shellcheck) over the repository's workflows, a Trivy filesystem scan of the whole repository (vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL that have a fix fail; database cached outside the checkout), and, with `gitleaks: true`, a secret scan of the git history — on a pull request every commit in it, so a secret added and removed again within the branch is still caught.
+Each step runs the project's own `package.json` script, so the tool's version and configuration stay in the project: `format:check`, `lint`, `typecheck`, `test`, `knip`, `jscpd`, `depcruise`, `build`, anything named in `scripts`, then `audit` last so a new advisory never hides author-fixable feedback. Besides those it runs [alint](https://alint.org) over the repository with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML), `actionlint` (with shellcheck) over the repository's workflows, a Trivy filesystem scan of the whole repository (vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL that have a fix fail; database cached outside the checkout), and, with `gitleaks: true`, a secret scan of the git history — on a pull request every commit in it, so a secret added and removed again within the branch is still caught.
 
 | Input | Default | |
 | --- | --- | --- |
@@ -145,15 +147,15 @@ Each step runs the project's own `package.json` script, so the tool's version an
 | `working-directory` | `.` | where `package.json` and the lockfile live |
 | `format`, `lint`, `typecheck`, `test`, `audit`, `knip`, `jscpd`, `depcruise`, `build`, `trivy`, `actionlint` | `true` | turn one step off, e.g. `build: false` for a package with nothing to build |
 | `trivy-skip-dirs` | installed and built output | comma-separated globs Trivy skips |
-| `doctor` | `true` | run `jubstaa-doctor` over the repository: `LICENSE`, `README.md` with a title and a `## License` section, `package.json` fields, canonical script names, and no prose comments in YAML |
-| `doctor-version` | `^2` | version range of `@jubstaa/config` the doctor comes from |
+| `doctor` | `true` | run alint over the repository: `LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML |
+| `config-version` | `^2.2.0` | version range of `@jubstaa/config` the alint ruleset comes from |
 | `gitleaks` | `false` | scan the git history for committed secrets; also deepens the checkout, since it reads commits rather than the working tree |
 | `scripts` | `''` | extra `package.json` script names, one per line, run after the standard ones — for checks only this project has |
 | `env` | `''` | extra environment for the script steps, as `KEY=value` lines; placeholders and flags only, never secrets (workflow inputs are recorded in the run log) |
 
 The job has `contents: read` only, checks out without persisting credentials, and uses its own concurrency group (cancelled on a newer push to the same pull request). Turning a step off is for a step that has nothing to check, never for a failing one: fix it or commit a baseline.
 
-## `release-please`
+### `release-please`
 
 Opens and merges the release pull request from the conventional commits on `main`, with a token that starts workflows:
 
@@ -173,7 +175,7 @@ jobs:
 
 The token is minted from the `jubstaa-release` GitHub App, narrowed to contents and pull requests, and lasts an hour. A pull request opened with `GITHUB_TOKEN` starts no workflows, so its required checks would never report; one opened with a personal access token works but never expires. `release-type` defaults to `node`. With `major-tag: 'true'` each release also moves `v1` (or `v2`) onto it, for an action people pin by its major. The outputs are `released`, `tag` and `major`, for a later job that publishes. The tag it creates starts any workflow that listens for tags, which `GITHUB_TOKEN` would not.
 
-## `doctor` (reusable workflow)
+### `doctor` (reusable workflow)
 
 Only the repository checks of the gate, for a project that has its own CI and wants no more than that:
 
@@ -181,9 +183,9 @@ Only the repository checks of the gate, for a project that has its own CI and wa
 jobs: { doctor: { uses: Jubstaaa/deploy-actions/.github/workflows/doctor.yml@<sha> } }
 ```
 
-The status check it reports is **`doctor / doctor`**. It runs [`jubstaa-doctor`](https://github.com/Jubstaaa/configs) (`LICENSE`, `README.md` with a title and a `## License` section, `package.json` fields, canonical script names, and no prose comments in YAML). The doctor is installed outside the repository and run inside it: `npx` inside a repository that has `overrides` fails with `EOVERRIDE` before the doctor starts. `doctor-version` (default `^2`) picks the version range of `@jubstaa/config`.
+The status check it reports is **`doctor / doctor`**. It runs [alint](https://alint.org) with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML). The alint binary is downloaded from its release at a pinned version and checked against a pinned SHA-256, and the ruleset is installed outside the repository, because `npx` inside a repository that has `overrides` fails with `EOVERRIDE`. alint runs with `--untrusted`, so the repository cannot make it run anything. `config-version` (default `^2.2.0`) picks the version range of `@jubstaa/config`.
 
-## `pr-title` (reusable workflow)
+### `pr-title` (reusable workflow)
 
 Fails a pull request whose title is not a Conventional Commit, `type(scope): summary`:
 
@@ -194,7 +196,7 @@ jobs: { title: { uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@<s
 
 The status check it reports is **`title / title`**. These repositories squash-merge, so the title becomes the commit message, and release-please and a generated changelog read its type. A commit-msg hook would check every local commit that is then thrown away; the title is the one message that survives, it is checked by CI so it cannot be skipped, and it also covers pull requests opened from the web. The types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci`, `chore` and `revert`. List `edited` among the caller's event types, or fixing a title will not re-run the check.
 
-## `cloudflare`
+### `cloudflare`
 
 The Workers counterpart of `compose`: hand a built project to wrangler.
 
@@ -233,7 +235,7 @@ individually. wrangler comes from the project's own dependencies either way.
 What is genuinely shared is the upload: the command, the version id, the
 summary. That is what this action is.
 
-## `cloudflare-rollback` (reusable workflow)
+### `cloudflare-rollback` (reusable workflow)
 
 `wrangler deploy` replaces what is live, so a bad deploy has nothing to fall
 back to by itself. Cloudflare keeps the previous versions; this serves one of
@@ -275,7 +277,7 @@ This one stays a reusable workflow rather than an action: it is dispatched on
 its own, with nothing to build first, so the caller would otherwise be writing
 the checkout and install itself for no reason.
 
-### Staging and production from the same artifact
+#### Staging and production from the same artifact
 
 `command: versions upload` on the `cloudflare` action uploads a version without
 serving it. A release then promotes that exact version rather than building again, which is what keeps the
