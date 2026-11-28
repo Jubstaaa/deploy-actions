@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.2.0...v2.3.0) (2026-11-28)
+
+
+### Features
+
+* a release-please action that mints its token from the GitHub App ([#33](https://github.com/Jubstaaa/deploy-actions/issues/33)) ([5a170f3](https://github.com/Jubstaaa/deploy-actions/commit/5a170f3e19fbb08990ac630a1bcd369efec54839))
+
 ## [2.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.1.0...v2.2.0) (2026-11-28)
 
 
