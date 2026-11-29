@@ -67,6 +67,10 @@ on:
                 description: 'Audit the repository workflows for security problems with zizmor: template injection, cache poisoning, excessive permissions, credential persistence. Medium severity and above fail.'
                 type: boolean
                 default: true
+            hadolint:
+                description: 'Lint every Dockerfile in the repository with hadolint, using the repository .hadolint.yaml when present; warnings and above fail. Skipped when the repository has no Dockerfile.'
+                type: boolean
+                default: true
             gitleaks:
                 description: >-
                     Scan the git history for committed secrets. On a pull
@@ -105,6 +109,8 @@ env:
     ALINT_VERSION: v0.23.0
     ALINT_SHA256: 31963e2a5eb2a8bae5558a0cd168a021f03c905c67fba0b02cd8ecae664c7140
     ZIZMOR_VERSION: v1.33.1
+    HADOLINT_VERSION: v2.15.1
+    HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
 
 jobs:
     gate:
@@ -201,13 +207,17 @@ jobs:
                   tar -xzf "$RUNNER_TEMP/alint.tar.gz" -C "$RUNNER_TEMP"
                   echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
 
-            - name: Repository checks
-              if: inputs.doctor
+            - name: Install the shared config
+              if: inputs.doctor || inputs.hadolint
               working-directory: .
               env:
                   CONFIG_VERSION: ${{ inputs.config-version }}
+              run: npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
+
+            - name: Repository checks
+              if: inputs.doctor
+              working-directory: .
               run: |
-                  npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
                   alint check --untrusted -c "$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/alint.yml"
 
             - name: actionlint
@@ -224,6 +234,23 @@ jobs:
                   online-audits: 'false'
                   advanced-security: 'false'
                   version: ${{ env.ZIZMOR_VERSION }}
+
+            - name: hadolint
+              if: inputs.hadolint
+              working-directory: .
+              run: |
+                  git ls-files -z -- '*Dockerfile*' ':(exclude)*.dockerignore' > "$RUNNER_TEMP/dockerfiles"
+                  if [ ! -s "$RUNNER_TEMP/dockerfiles" ]; then
+                      echo 'No Dockerfile in the repository.'
+                      exit 0
+                  fi
+                  curl -fsSL -o "$RUNNER_TEMP/hadolint" "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-linux-x86_64"
+                  echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint" | sha256sum -c -
+                  chmod +x "$RUNNER_TEMP/hadolint"
+                  config=.hadolint.yaml
+                  [ -f "$config" ] || config="$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/hadolint.yaml"
+                  [ -f "$config" ] || { echo "::error::no .hadolint.yaml in the repository and none in @jubstaa/config"; exit 1; }
+                  xargs -0 "$RUNNER_TEMP/hadolint" --config "$config" --failure-threshold warning < "$RUNNER_TEMP/dockerfiles"
 
             - if: inputs.audit
               run: $RUN audit
