@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.6.1](https://github.com/Jubstaaa/deploy-actions/compare/v2.6.0...v2.6.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* quote wrangler arguments and read the version id from wrangler's output file ([#45](https://github.com/Jubstaaa/deploy-actions/issues/45)) ([8d5986b](https://github.com/Jubstaaa/deploy-actions/commit/8d5986be2711b5b439acedbe3e572015b772b16a))
+
 ## [2.6.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.5.0...v2.6.0) (2026-11-29)
 
 
