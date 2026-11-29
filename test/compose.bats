@@ -225,3 +225,38 @@ images() {
     [ "$status" -eq 0 ]
     ! grep -q 'image rm' "$FAKE_LOG"
 }
+
+@test "a healthy deploy installs the uploaded compose file and drops the saved copy" {
+    export FAKE_RUNNING="$image:old"
+    echo old >"$app_dir/docker-compose.yml"
+    echo new >"$app_dir/docker-compose.yml.new"
+    deploy new
+    [ "$status" -eq 0 ]
+    [ "$(cat "$app_dir/docker-compose.yml")" = new ]
+    [ ! -e "$app_dir/docker-compose.yml.new" ]
+    [ ! -e "$app_dir/docker-compose.yml.prev" ]
+}
+
+@test "a rollback restores the previous compose file before restarting the old tag" {
+    export FAKE_RUNNING="$image:old" FAKE_UNHEALTHY=new
+    export FAKE_ON_UP='echo "$IMAGE_TAG $(cat docker-compose.yml)" >>"$FAKE_STATE/compose-seen"'
+    echo old >"$app_dir/docker-compose.yml"
+    echo new >"$app_dir/docker-compose.yml.new"
+    cd "$app_dir"
+    deploy new
+    [ "$status" -eq 1 ]
+    [ "$(cat "$app_dir/docker-compose.yml")" = old ]
+    [ ! -e "$app_dir/docker-compose.yml.prev" ]
+    grep -qx 'new new' "$FAKE_STATE/compose-seen"
+    grep -qx 'old old' "$FAKE_STATE/compose-seen"
+}
+
+@test "a second deploy of the same app is refused while one is running" {
+    command -v flock >/dev/null || skip "flock is not installed"
+    export FAKE_RUNNING="$image:old"
+    exec 8>"$app_dir/.deploy.lock"
+    flock -n 8
+    deploy new
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"another deploy of $app_dir is running"* ]]
+}

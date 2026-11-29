@@ -49,6 +49,24 @@ fi
 
 cd "$app_dir"
 
+exec 9>.deploy.lock
+flock -n 9 || fail "another deploy of $app_dir is running"
+
+compose_swapped=""
+if [[ -f docker-compose.yml.new ]]; then
+    if [[ -f docker-compose.yml ]]; then
+        cp -p docker-compose.yml docker-compose.yml.prev
+        compose_swapped=1
+    fi
+    mv -f docker-compose.yml.new docker-compose.yml
+fi
+
+revert_compose() {
+    [[ -z "$compose_swapped" ]] && return 0
+    mv -f docker-compose.yml.prev docker-compose.yml
+    compose_swapped=""
+}
+
 # Prints the digest release.env records for <tag>, if any.
 recorded_digest() {
     [[ -f release.env ]] || return 0
@@ -128,6 +146,7 @@ for attempt in 1 2 3 4 5 6; do
     pull_new && break
     if ((attempt == 6)); then
         echo "::error::the registry never served $image:$new${new_digest:+@$new_digest}"
+        revert_compose
         exit 1
     fi
     echo "pull attempt $attempt failed; retrying in 20s"
@@ -147,11 +166,13 @@ fi
 
 if ((${#wanted[@]})) && ! restore_all "${wanted[@]}"; then
     echo "::error::could not restore the snapshots of $new; it was not started, restarting $prev"
+    revert_compose
     healthy "$prev" "$prev_digest" || echo "::error::$prev did not come back either; production is likely down"
     exit 1
 fi
 
 if healthy "$new" "$new_digest"; then
+    rm -f docker-compose.yml.prev
     {
         echo "IMAGE_TAG=$new"
         [[ -z "$new_digest" ]] || echo "IMAGE_DIGEST=$new_digest"
@@ -179,6 +200,7 @@ if ((${#taken[@]})); then
     restore_all "${pairs[@]}" ||
         echo "::error::COULD NOT RESTORE THE DATABASE SNAPSHOTS; $prev starts on the databases $new left behind"
 fi
+revert_compose
 if healthy "$prev" "$prev_digest"; then
     echo "::error::rolled back; production is serving $prev"
 else
