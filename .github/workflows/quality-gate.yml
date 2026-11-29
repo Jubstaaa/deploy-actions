@@ -63,6 +63,10 @@ on:
                 description: 'Lint the repository workflows with actionlint (and shellcheck on their run steps).'
                 type: boolean
                 default: true
+            zizmor:
+                description: 'Audit the repository workflows for security problems with zizmor: template injection, cache poisoning, excessive permissions, credential persistence. Medium severity and above fail.'
+                type: boolean
+                default: true
             gitleaks:
                 description: >-
                     Scan the git history for committed secrets. On a pull
@@ -100,6 +104,8 @@ permissions:
 env:
     ALINT_VERSION: v0.23.0
     ALINT_SHA256: 31963e2a5eb2a8bae5558a0cd168a021f03c905c67fba0b02cd8ecae664c7140
+    ZIZMOR_VERSION: v1.33.1
+    ZIZMOR_SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
 
 jobs:
     gate:
@@ -215,6 +221,15 @@ jobs:
               if: inputs.actionlint
               working-directory: .
               run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+            - name: zizmor
+              if: inputs.zizmor
+              working-directory: .
+              run: |
+                  curl -fsSL -o "$RUNNER_TEMP/zizmor.tar.gz" "https://github.com/zizmorcore/zizmor/releases/download/${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+                  echo "${ZIZMOR_SHA256}  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum -c -
+                  tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP"
+                  "$RUNNER_TEMP/zizmor" --offline --no-progress --min-severity medium .github
 
             - if: inputs.audit
               run: $RUN audit
