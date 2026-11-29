@@ -1,6 +1,8 @@
 #!/usr/bin/env bats
 # The compose action's host-side scripts, run against a fake docker CLI.
 
+load deploy-helper
+
 setup() {
     export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
     export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
@@ -15,14 +17,12 @@ setup() {
 }
 
 deploy() {
-    run bash "$BATS_TEST_DIRNAME/../compose/remote-deploy.sh" \
-        "$app_dir" app app "$image" "$1" http://127.0.0.1:3000/
+    run_deploy TAG="$1"
 }
 
 # deploy_digest <tag> <digest>: the digest-pinned release.
 deploy_digest() {
-    run bash "$BATS_TEST_DIRNAME/../compose/remote-deploy.sh" \
-        "$app_dir" app app "$image" "$1" http://127.0.0.1:3000/ '' '' 5 false "$2"
+    run_deploy TAG="$1" DIGEST="$2"
 }
 
 running_id() {

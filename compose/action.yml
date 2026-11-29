@@ -97,12 +97,15 @@ runs:
               KEEP: ${{ inputs.keep-images }}
               KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
               RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
+              PROMOTE_LATEST: ${{ inputs.promote-latest }}
           run: |
-              [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid image tag"; exit 1; }
-              [[ -z "$DIGEST" || "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::image-digest must be sha256:<64 hex characters>"; exit 1; }
-              [[ "$KEEP" =~ ^[0-9]+$ ]] || { echo "::error::keep-images must be a whole number"; exit 1; }
-              [[ "$KEEP_SNAPSHOTS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::keep-snapshots must be a whole number of at least 1"; exit 1; }
-              [[ "$RESTORE_SNAPSHOT" == true || "$RESTORE_SNAPSHOT" == false ]] || { echo "::error::restore-snapshot must be true or false"; exit 1; }
+              source "$GITHUB_ACTION_PATH/../lib/validate.sh"
+              require_name tag "$TAG"
+              require_digest_or_empty image-digest "$DIGEST"
+              require_uint keep-images "$KEEP"
+              require_positive keep-snapshots "$KEEP_SNAPSHOTS"
+              require_bool restore-snapshot "$RESTORE_SNAPSHOT"
+              require_bool promote-latest "$PROMOTE_LATEST"
         - name: Upload compose file
           shell: bash
           env:
@@ -128,10 +131,12 @@ runs:
               DIGEST: ${{ inputs.image-digest }}
           run: |
               SQLITE_DBS=${SQLITE_DBS//$'\n'/ }
-              printf -v args '%q ' "$APP_DIR" "$SERVICE" "$CONTAINER" "$IMAGE" "$TAG" "$HEALTH_URL" "$REGISTRY_USER" \
-                  "$SQLITE_DBS" "$KEEP_SNAPSHOTS" "$RESTORE_SNAPSHOT" "$DIGEST"
-              { printf '%s\n' "$REGISTRY_TOKEN"; cat "$GITHUB_ACTION_PATH/remote-deploy.sh"; } |
-                  ssh "$HOST" "bash -c 'read -r REGISTRY_TOKEN; export REGISTRY_TOKEN; exec bash -s -- \"\$@\"' _ $args"
+              export SQLITE_DBS
+              bundle="$RUNNER_TEMP/remote-deploy.sh"
+              cat "$GITHUB_ACTION_PATH/lib/snapshots.sh" "$GITHUB_ACTION_PATH/remote-deploy.sh" >"$bundle"
+              REMOTE_ENV="APP_DIR SERVICE CONTAINER IMAGE TAG HEALTH_URL REGISTRY_USER SQLITE_DBS KEEP_SNAPSHOTS RESTORE_SNAPSHOT DIGEST" \
+                  REMOTE_SECRETS="REGISTRY_TOKEN" \
+                  "$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$bundle"
         - name: Prune this app's old images
           if: inputs.keep-images != '0'
           shell: bash
@@ -141,8 +146,7 @@ runs:
               IMAGE: ${{ inputs.image }}
               KEEP: ${{ inputs.keep-images }}
           run: |
-              printf -v args '%q ' "$APP_DIR" "$IMAGE" "$KEEP"
-              ssh "$HOST" "bash -s -- $args" <"$GITHUB_ACTION_PATH/prune-images.sh" ||
+              "$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$GITHUB_ACTION_PATH/prune-images.sh" "$APP_DIR" "$IMAGE" "$KEEP" ||
                   echo "::warning::image prune failed; old images remain on disk"
         - name: Promote :latest
           if: inputs.promote-latest == 'true'

@@ -2,6 +2,8 @@
 # The compose action's SQLite snapshots: taken before every release, restored on an
 # automatic rollback and, when asked, on a manual one. Real sqlite3, fake docker.
 
+load deploy-helper
+
 setup() {
     export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
     export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
@@ -17,9 +19,7 @@ setup() {
 
 # deploy <tag> [dbs] [keep] [restore]
 deploy() {
-    run bash "$BATS_TEST_DIRNAME/../compose/remote-deploy.sh" \
-        "$app_dir" app app "$image" "$1" http://127.0.0.1:3000/ '' \
-        "${2-$db}" "${3:-5}" "${4:-false}"
+    run_deploy TAG="$1" SQLITE_DBS="${2-$db}" KEEP_SNAPSHOTS="${3:-5}" RESTORE_SNAPSHOT="${4:-false}"
 }
 
 make_db() {
