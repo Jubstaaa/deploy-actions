@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+echo "ssh $1" >>"${FAKE_LOG:?}"
+shift
+exec bash -c "$*"

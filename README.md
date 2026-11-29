@@ -289,12 +289,19 @@ rebuild that happens to come from the same commit.
 The workflows and actions carry no comments, by the same rule as the code: a
 comment cannot be run, so it rots silently. What was worth keeping is here.
 
-- **`compose`, remote commands.** A registry token travels on stdin, never as an
-  argument, so it cannot be read out of `ps` on the host. `ssh` joins its
-  arguments into one string for the remote shell, so each one is quoted with
-  `%q` first and none can inject shell syntax; the database list is joined onto
-  one line so `%q` never needs `$'…'` quoting, which a non-bash login shell
-  would not parse.
+- **Remote commands.** `ssh/run-remote.sh` is the one place that sends a script
+  to the host: arguments are quoted with `%q` so none can inject shell syntax,
+  variables named in `REMOTE_ENV` become the script's environment, and those in
+  `REMOTE_SECRETS` (the registry token) travel on stdin, never in an argument, so
+  they cannot be read out of `ps` on either side. `compose` sends its snapshot
+  functions (`compose/lib/snapshots.sh`) and `remote-deploy.sh` as one stream, so
+  a rollback restores the snapshot the same run took; its settings are named
+  environment variables rather than eleven positional arguments. The database
+  list is joined onto one line so `%q` never needs `$'…'` quoting, which a
+  non-bash login shell would not parse.
+- **Input checks.** `lib/validate.sh` holds the checks the actions share (names,
+  whole numbers, booleans, digests); the host-side scripts repeat the ones that
+  guard the host, since they run there on their own.
 - **`compose`, image cleanup.** It runs after the release is live and healthy,
   so a failure there only warns. `:latest` moves by digest when one is given, so
   a tag re-pushed in the meantime cannot become `:latest`.
@@ -317,7 +324,7 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against a fake `docker` CLI, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, and runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, and runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`.
 
 ## License
 

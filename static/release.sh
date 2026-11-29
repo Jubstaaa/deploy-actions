@@ -18,7 +18,9 @@ link="$root/$site"
 
 [[ "$site" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid site name"; exit 1; }
 
-current() { [[ -L "$link" ]] && readlink "$link" || true; }
+current() {
+    if [[ -L "$link" ]]; then readlink "$link"; fi
+}
 
 switch_to() {
     ln -sfn "$1" "$link.next"
