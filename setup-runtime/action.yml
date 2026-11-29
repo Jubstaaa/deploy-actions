@@ -38,12 +38,11 @@ runs:
               RUNTIME: ${{ inputs.runtime }}
               INSTALL: ${{ inputs.install }}
           run: |
-              source "$GITHUB_ACTION_PATH/../lib/validate.sh"
-              require_bool install "$INSTALL"
+              [[ "$INSTALL" == true || "$INSTALL" == false ]] || { echo "::error::install must be true or false, got '$INSTALL'"; exit 1; }
               case "$RUNTIME" in
                   bun) echo 'run=bun run' >> "$GITHUB_OUTPUT"; echo 'exec=bunx' >> "$GITHUB_OUTPUT" ;;
                   node) echo 'run=npm run' >> "$GITHUB_OUTPUT"; echo 'exec=npx' >> "$GITHUB_OUTPUT" ;;
-                  *) fail "runtime must be bun or node, got '$RUNTIME'" ;;
+                  *) echo "::error::runtime must be bun or node, got '$RUNTIME'"; exit 1 ;;
               esac
         - if: inputs.runtime == 'bun'
           uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
