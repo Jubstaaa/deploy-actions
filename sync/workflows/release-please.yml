@@ -1,0 +1,21 @@
+name: Release please
+
+on:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    release-please:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+            pull-requests: write
+        steps:
+            - uses: Jubstaaa/deploy-actions/release-please@859621ddce2e62e26ea282f0c8f0c680c37fe517 # v2.7.0
+              with:
+                  app-id: ${{ vars.APP_ID }}
+                  private-key: ${{ secrets.APP_PRIVATE_KEY }}
