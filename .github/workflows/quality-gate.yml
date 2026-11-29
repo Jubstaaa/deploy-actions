@@ -67,6 +67,10 @@ on:
                 description: 'Audit the repository workflows for security problems with zizmor: template injection, cache poisoning, excessive permissions, credential persistence. Medium severity and above fail.'
                 type: boolean
                 default: true
+            hadolint:
+                description: 'Lint every Dockerfile in the repository with hadolint, using the repository .hadolint.yaml when present; warnings and above fail. Skipped when the repository has no Dockerfile.'
+                type: boolean
+                default: true
             gitleaks:
                 description: >-
                     Scan the git history for committed secrets. On a pull
@@ -105,6 +109,8 @@ env:
     ALINT_VERSION: v0.23.0
     ALINT_SHA256: 31963e2a5eb2a8bae5558a0cd168a021f03c905c67fba0b02cd8ecae664c7140
     ZIZMOR_VERSION: v1.33.1
+    HADOLINT_VERSION: v2.15.1
+    HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
 
 jobs:
     gate:
@@ -224,6 +230,22 @@ jobs:
                   online-audits: 'false'
                   advanced-security: 'false'
                   version: ${{ env.ZIZMOR_VERSION }}
+
+            - name: hadolint
+              if: inputs.hadolint
+              working-directory: .
+              run: |
+                  git ls-files -z -- '*Dockerfile*' > "$RUNNER_TEMP/dockerfiles"
+                  if [ ! -s "$RUNNER_TEMP/dockerfiles" ]; then
+                      echo 'No Dockerfile in the repository.'
+                      exit 0
+                  fi
+                  curl -fsSL -o "$RUNNER_TEMP/hadolint" "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-linux-x86_64"
+                  echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint" | sha256sum -c -
+                  chmod +x "$RUNNER_TEMP/hadolint"
+                  config=()
+                  [ ! -f .hadolint.yaml ] || config=(--config .hadolint.yaml)
+                  xargs -0 "$RUNNER_TEMP/hadolint" "${config[@]}" --failure-threshold warning < "$RUNNER_TEMP/dockerfiles"
 
             - if: inputs.audit
               run: $RUN audit
