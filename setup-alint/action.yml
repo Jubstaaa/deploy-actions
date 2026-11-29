@@ -1,0 +1,44 @@
+name: Set up alint
+description: >-
+    Installs the pinned alint release, checking its SHA-256, and fetches the
+    @jubstaa/config alint ruleset. The version and checksum live here only, so a
+    bump is one edit.
+inputs:
+    version:
+        description: alint release to install.
+        required: false
+        default: v0.23.0
+    sha256:
+        description: SHA-256 of that release's x86_64 linux musl archive.
+        required: false
+        default: 31963e2a5eb2a8bae5558a0cd168a021f03c905c67fba0b02cd8ecae664c7140
+    config-version:
+        description: Version range of @jubstaa/config the ruleset comes from.
+        required: false
+        default: latest
+outputs:
+    config:
+        description: Path of the alint ruleset to pass to `alint check -c`.
+        value: ${{ steps.ruleset.outputs.config }}
+runs:
+    using: composite
+    steps:
+        - name: Install alint
+          shell: bash
+          env:
+              ALINT_VERSION: ${{ inputs.version }}
+              ALINT_SHA256: ${{ inputs.sha256 }}
+          run: |
+              archive="alint-${ALINT_VERSION}-x86_64-unknown-linux-musl"
+              curl -fsSL -o "$RUNNER_TEMP/alint.tar.gz" "https://github.com/asamarts/alint/releases/download/${ALINT_VERSION}/${archive}.tar.gz"
+              echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tar.gz" | sha256sum -c -
+              tar -xzf "$RUNNER_TEMP/alint.tar.gz" -C "$RUNNER_TEMP" "$archive/alint"
+              sudo install -m 0755 "$RUNNER_TEMP/$archive/alint" /usr/local/bin/alint
+        - id: ruleset
+          name: Fetch the ruleset
+          shell: bash
+          env:
+              CONFIG_VERSION: ${{ inputs.config-version }}
+          run: |
+              npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
+              echo "config=$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/alint.yml" >> "$GITHUB_OUTPUT"

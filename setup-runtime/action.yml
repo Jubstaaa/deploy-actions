@@ -1,0 +1,66 @@
+name: Set up the runtime
+description: >-
+    Checks the runtime input (bun or node), sets up that runtime and installs the
+    dependencies from the lockfile.
+inputs:
+    runtime:
+        description: bun (bun install --frozen-lockfile) or node (npm ci).
+        required: false
+        default: bun
+    working-directory:
+        description: Directory holding package.json and the lockfile.
+        required: false
+        default: .
+    node-version-file:
+        description: >-
+            File setup-node reads the Node version from, relative to the repository root.
+            Defaults to <working-directory>/package.json for runtime node; with runtime
+            bun, Node is installed only when this is set.
+        required: false
+        default: ''
+    install:
+        description: Install dependencies after setting up the runtime.
+        required: false
+        default: 'true'
+outputs:
+    run:
+        description: Prefix that runs a package script, npm run or bun run.
+        value: ${{ steps.check.outputs.run }}
+    exec:
+        description: Prefix that runs a package binary, npx or bunx.
+        value: ${{ steps.check.outputs.exec }}
+runs:
+    using: composite
+    steps:
+        - id: check
+          shell: bash
+          env:
+              RUNTIME: ${{ inputs.runtime }}
+              INSTALL: ${{ inputs.install }}
+          run: |
+              source "$GITHUB_ACTION_PATH/../lib/validate.sh"
+              require_bool install "$INSTALL"
+              case "$RUNTIME" in
+                  bun) echo 'run=bun run' >> "$GITHUB_OUTPUT"; echo 'exec=bunx' >> "$GITHUB_OUTPUT" ;;
+                  node) echo 'run=npm run' >> "$GITHUB_OUTPUT"; echo 'exec=npx' >> "$GITHUB_OUTPUT" ;;
+                  *) fail "runtime must be bun or node, got '$RUNTIME'" ;;
+              esac
+        - if: inputs.runtime == 'bun'
+          uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          with:
+              bun-version-file: ${{ inputs.working-directory }}/package.json
+        - if: inputs.runtime == 'node' || inputs.node-version-file != ''
+          uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+          with:
+              node-version-file: ${{ inputs.node-version-file || format('{0}/package.json', inputs.working-directory) }}
+        - if: inputs.install == 'true'
+          shell: bash
+          working-directory: ${{ inputs.working-directory }}
+          env:
+              RUNTIME: ${{ inputs.runtime }}
+          run: |
+              if [ "$RUNTIME" = node ]; then
+                  npm ci
+              else
+                  bun install --frozen-lockfile
+              fi
