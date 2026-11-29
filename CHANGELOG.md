@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.7.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.6.1...v2.7.0) (2026-11-29)
+
+
+### Features
+
+* **quality-gate:** lint Dockerfiles with hadolint ([#50](https://github.com/Jubstaaa/deploy-actions/issues/50)) ([2a8bcb8](https://github.com/Jubstaaa/deploy-actions/commit/2a8bcb8dd750ee6c044890eaed929f84af3d88a4))
+
+
+### Bug Fixes
+
+* **compose:** restore the previous compose file on rollback and lock concurrent deploys ([#53](https://github.com/Jubstaaa/deploy-actions/issues/53)) ([8a854ef](https://github.com/Jubstaaa/deploy-actions/commit/8a854efad5f127cee35a7bb106cc1a5321158734))
+
 ## [2.6.1](https://github.com/Jubstaaa/deploy-actions/compare/v2.6.0...v2.6.1) (2026-11-29)
 
 
