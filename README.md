@@ -138,7 +138,7 @@ jobs: { check: { uses: Jubstaaa/deploy-actions/.github/workflows/quality-gate.ym
 
 The status check it reports is **`check / gate`** (`<caller job> / <called job>`): that is the context to require in the `protect-main` ruleset.
 
-Each step runs the project's own `package.json` script, so the tool's version and configuration stay in the project: `format:check`, `lint`, `typecheck`, `test`, `knip`, `jscpd`, `depcruise`, `build`, anything named in `scripts`, then `audit` last so a new advisory never hides author-fixable feedback. Besides those it runs [alint](https://alint.org) over the repository with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML), `actionlint` (with shellcheck) over the repository's workflows, `zizmor` over the workflows (security audit of the workflow files themselves), a Trivy filesystem scan of the whole repository (vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL that have a fix fail; database cached outside the checkout), and, with `gitleaks: true`, a secret scan of the git history — on a pull request every commit in it, so a secret added and removed again within the branch is still caught.
+Each step runs the project's own `package.json` script, so the tool's version and configuration stay in the project: `format:check`, `lint`, `typecheck`, `test`, `knip`, `jscpd`, `depcruise`, `build`, anything named in `scripts`, then `audit` last so a new advisory never hides author-fixable feedback. Besides those it runs [alint](https://alint.org) over the repository with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML), `actionlint` (with shellcheck) over the repository's workflows, `zizmor` over the workflows (the official zizmor action, offline, medium severity and above), a Trivy filesystem scan of the whole repository (vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL that have a fix fail; database cached outside the checkout), and, with `gitleaks: true`, a secret scan of the git history — on a pull request every commit in it, so a secret added and removed again within the branch is still caught.
 
 | Input | Default | |
 | --- | --- | --- |
@@ -154,6 +154,27 @@ Each step runs the project's own `package.json` script, so the tool's version an
 | `env` | `''` | extra environment for the script steps, as `KEY=value` lines; placeholders and flags only, never secrets (workflow inputs are recorded in the run log) |
 
 The job has `contents: read` only, checks out without persisting credentials, and uses its own concurrency group (cancelled on a newer push to the same pull request). Turning a step off is for a step that has nothing to check, never for a failing one: fix it or commit a baseline.
+
+### `setup-alint`
+
+Installs the pinned alint release (SHA-256 checked) and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit.
+
+```yaml
+- id: alint
+  uses: Jubstaaa/deploy-actions/setup-alint@<sha>
+- run: alint check --untrusted -c "${{ steps.alint.outputs.config }}"
+```
+
+### `setup-runtime`
+
+Checks `runtime` (`bun` or `node`), sets that runtime up (same `node-version-file` rules as the gate) and installs from the lockfile (`install: 'false'` skips it). Outputs `run` (`npm run` or `bun run`) and `exec` (`npx` or `bunx`).
+
+```yaml
+- id: runtime
+  uses: Jubstaaa/deploy-actions/setup-runtime@<sha>
+  with: { runtime: node }
+- run: ${{ steps.runtime.outputs.run }} build
+```
 
 ### `release-please`
 
