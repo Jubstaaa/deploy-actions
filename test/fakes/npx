@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+printf "npx" >>"${FAKE_LOG:?}"
+printf ' <%s>' "$@" >>"$FAKE_LOG"
+echo >>"$FAKE_LOG"
+echo "Uploading..."
+case "${FAKE_WRANGLER:-file}" in
+file) printf '{"type":"wrangler-session","version":1}\n{"type":"%s","version":1,"version_id":"11111111-2222-3333-4444-555555555555"}\n' "${FAKE_ENTRY:-deploy}" >"$WRANGLER_OUTPUT_FILE_PATH" ;;
+log) echo "Current Version ID: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" ;;
+esac

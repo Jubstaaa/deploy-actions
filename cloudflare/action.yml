@@ -45,23 +45,7 @@ runs:
               COMMAND: ${{ inputs.command }}
               CONFIG: ${{ inputs.config }}
               RUNTIME: ${{ inputs.runtime }}
-          run: |
-              set -o pipefail
-              case "$RUNTIME" in
-                  bun) exec_with=bunx ;;
-                  node) exec_with=npx ;;
-                  *) echo "::error::runtime must be bun or node, got '$RUNTIME'"; exit 1 ;;
-              esac
-              case "$COMMAND" in
-                  deploy | 'versions upload') ;;
-                  *) echo "::error::command must be deploy or 'versions upload', got '$COMMAND'"; exit 1 ;;
-              esac
-              args=""
-              [ -z "$CONFIG" ] || args="-c $CONFIG"
-              # shellcheck disable=SC2086
-              $exec_with wrangler $COMMAND $args | tee "$RUNNER_TEMP/wrangler.log"
-              version=$(grep -oE 'Version ID: *[0-9a-f-]{36}' "$RUNNER_TEMP/wrangler.log" | tail -1 | grep -oE '[0-9a-f-]{36}')
-              echo "version=$version" >> "$GITHUB_OUTPUT"
+          run: '"$GITHUB_ACTION_PATH/run-wrangler.sh"'
 
         - if: always()
           shell: bash

@@ -323,6 +323,11 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
 - **Input checks.** `lib/validate.sh` holds the checks the actions share (names,
   whole numbers, booleans, digests); the host-side scripts repeat the ones that
   guard the host, since they run there on their own.
+- **`cloudflare`, the version id.** `cloudflare/run-wrangler.sh` reads it from
+  wrangler's output file (`WRANGLER_OUTPUT_FILE_PATH`, the `deploy` and
+  `version-upload` entries) and only falls back to the log for a wrangler too old
+  to write one. The command and config are passed as an argument array, so a
+  config path with a space stays one argument.
 - **`compose`, image cleanup.** It runs after the release is live and healthy,
   so a failure there only warns. `:latest` moves by digest when one is given, so
   a tag re-pushed in the meantime cannot become `:latest`.
