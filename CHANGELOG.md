@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.6.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.5.0...v2.6.0) (2026-11-29)
+
+
+### Features
+
+* audit the workflows with zizmor in the quality gate ([#41](https://github.com/Jubstaaa/deploy-actions/issues/41)) ([55e1da1](https://github.com/Jubstaaa/deploy-actions/commit/55e1da1ed574b5c525064285afe102156c222d11))
+
 ## [2.5.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.4.0...v2.5.0) (2026-11-28)
 
 
