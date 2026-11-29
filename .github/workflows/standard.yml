@@ -9,4 +9,4 @@ permissions: {}
 jobs:
     title:
         permissions: {}
-        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@bbf771c39e028fce882239cb12d897e14decae60 # v2.6.0
+        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@859621ddce2e62e26ea282f0c8f0c680c37fe517 # v2.7.0
