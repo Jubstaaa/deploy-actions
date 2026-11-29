@@ -173,7 +173,7 @@ jobs:
                   private-key: ${{ secrets.APP_PRIVATE_KEY }}
 ```
 
-The token is minted from the `jubstaa-release` GitHub App, narrowed to contents and pull requests, and lasts an hour. A pull request opened with `GITHUB_TOKEN` starts no workflows, so its required checks would never report; one opened with a personal access token works but never expires. `release-type` defaults to `node`. With `major-tag: 'true'` each release also moves `v1` (or `v2`) onto it, for an action people pin by its major. The outputs are `released`, `tag` and `major`, for a later job that publishes. The tag it creates starts any workflow that listens for tags, which `GITHUB_TOKEN` would not.
+The token is minted from the `jubstaa-release` GitHub App, narrowed to contents and pull requests, and lasts an hour. A pull request opened with `GITHUB_TOKEN` starts no workflows, so its required checks would never report; one opened with a personal access token works but never expires. `release-type` defaults to `node`. With `major-tag: 'true'` each release also moves `v1` (or `v2`) onto it through the Git refs API with the App token (no checkout, a lightweight tag, created on the first release), for an action people pin by its major. The outputs are `released`, `tag` and `major`, for a later job that publishes. The tag it creates starts any workflow that listens for tags, which `GITHUB_TOKEN` would not.
 
 ### `doctor` (reusable workflow)
 
