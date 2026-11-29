@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+printf 'gh' >>"${FAKE_LOG:?}"
+printf ' <%s>' "$@" >>"$FAKE_LOG"
+echo >>"$FAKE_LOG"
+case "$*" in
+*"-X PATCH"*)
+    case "${FAKE_PATCH:-ok}" in
+    missing) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    denied) echo "gh: Resource not accessible (HTTP 403)" >&2; exit 1 ;;
+    esac
+    ;;
+esac
