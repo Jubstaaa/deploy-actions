@@ -81,10 +81,9 @@ jobs:
                   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
                   CONFIG: ${{ inputs.config }}
               run: |
-                  args=""
-                  [ -z "$CONFIG" ] || args="-c $CONFIG"
-                  # shellcheck disable=SC2086
-                  $EXEC wrangler versions list $args | tee "$RUNNER_TEMP/before.log"
+                  args=()
+                  [ -z "$CONFIG" ] || args=(-c "$CONFIG")
+                  $EXEC wrangler versions list "${args[@]}" | tee "$RUNNER_TEMP/before.log"
 
             - name: Roll back
               env:
@@ -95,10 +94,11 @@ jobs:
                   VERSION: ${{ inputs.version }}
               run: |
                   set -o pipefail
-                  args=""
-                  [ -z "$CONFIG" ] || args="-c $CONFIG"
-                  # shellcheck disable=SC2086
-                  $EXEC wrangler rollback $VERSION $args --yes --message "$MESSAGE" | tee "$RUNNER_TEMP/rollback.log"
+                  args=()
+                  [ -z "$CONFIG" ] || args=(-c "$CONFIG")
+                  target=()
+                  [ -z "$VERSION" ] || target=("$VERSION")
+                  $EXEC wrangler rollback "${target[@]}" "${args[@]}" --yes --message "$MESSAGE" | tee "$RUNNER_TEMP/rollback.log"
 
             - name: Report
               if: always()

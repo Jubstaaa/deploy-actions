@@ -295,6 +295,11 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
   `%q` first and none can inject shell syntax; the database list is joined onto
   one line so `%q` never needs `$'…'` quoting, which a non-bash login shell
   would not parse.
+- **`cloudflare`, the version id.** `cloudflare/run-wrangler.sh` reads it from
+  wrangler's output file (`WRANGLER_OUTPUT_FILE_PATH`, the `deploy` and
+  `version-upload` entries) and only falls back to the log for a wrangler too old
+  to write one. The command and config are passed as an argument array, so a
+  config path with a space stays one argument.
 - **`compose`, image cleanup.** It runs after the release is live and healthy,
   so a failure there only warns. `:latest` moves by digest when one is given, so
   a tag re-pushed in the meantime cannot become `:latest`.
