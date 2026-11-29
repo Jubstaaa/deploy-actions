@@ -235,7 +235,7 @@ jobs:
               if: inputs.hadolint
               working-directory: .
               run: |
-                  git ls-files -z -- '*Dockerfile*' > "$RUNNER_TEMP/dockerfiles"
+                  git ls-files -z -- '*Dockerfile*' ':(exclude)*.dockerignore' > "$RUNNER_TEMP/dockerfiles"
                   if [ ! -s "$RUNNER_TEMP/dockerfiles" ]; then
                       echo 'No Dockerfile in the repository.'
                       exit 0
