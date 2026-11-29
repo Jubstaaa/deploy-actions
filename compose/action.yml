@@ -112,7 +112,7 @@ runs:
               HOST: ${{ inputs.host-alias }}
               APP_DIR: ${{ inputs.app-dir }}
               COMPOSE_FILE_PATH: ${{ inputs.compose-file }}
-          run: scp "$COMPOSE_FILE_PATH" "$HOST:$APP_DIR/docker-compose.yml"
+          run: scp "$COMPOSE_FILE_PATH" "$HOST:$APP_DIR/docker-compose.yml.new"
         - name: Deploy with automatic rollback
           shell: bash
           env:
