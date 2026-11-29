@@ -207,13 +207,17 @@ jobs:
                   tar -xzf "$RUNNER_TEMP/alint.tar.gz" -C "$RUNNER_TEMP"
                   echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
 
-            - name: Repository checks
-              if: inputs.doctor
+            - name: Install the shared config
+              if: inputs.doctor || inputs.hadolint
               working-directory: .
               env:
                   CONFIG_VERSION: ${{ inputs.config-version }}
+              run: npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
+
+            - name: Repository checks
+              if: inputs.doctor
+              working-directory: .
               run: |
-                  npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
                   alint check --untrusted -c "$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/alint.yml"
 
             - name: actionlint
@@ -243,9 +247,10 @@ jobs:
                   curl -fsSL -o "$RUNNER_TEMP/hadolint" "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-linux-x86_64"
                   echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint" | sha256sum -c -
                   chmod +x "$RUNNER_TEMP/hadolint"
-                  config=()
-                  [ ! -f .hadolint.yaml ] || config=(--config .hadolint.yaml)
-                  xargs -0 "$RUNNER_TEMP/hadolint" "${config[@]}" --failure-threshold warning < "$RUNNER_TEMP/dockerfiles"
+                  config=.hadolint.yaml
+                  [ -f "$config" ] || config="$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/hadolint.yaml"
+                  [ -f "$config" ] || { echo "::error::no .hadolint.yaml in the repository and none in @jubstaa/config"; exit 1; }
+                  xargs -0 "$RUNNER_TEMP/hadolint" --config "$config" --failure-threshold warning < "$RUNNER_TEMP/dockerfiles"
 
             - if: inputs.audit
               run: $RUN audit
