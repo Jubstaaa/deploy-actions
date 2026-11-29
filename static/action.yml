@@ -39,8 +39,11 @@ runs:
           env:
               SOURCE_DIR: ${{ inputs.source-dir }}
               RELEASE: ${{ inputs.release }}
+              KEEP: ${{ inputs.keep }}
           run: |
-              [[ "$RELEASE" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid release name"; exit 1; }
+              source "$GITHUB_ACTION_PATH/../lib/validate.sh"
+              require_name release "$RELEASE"
+              require_positive keep "$KEEP"
               [[ -s "$SOURCE_DIR/index.html" ]] || { echo "::error::$SOURCE_DIR/index.html is missing or empty"; exit 1; }
         - name: Upload the release
           shell: bash
@@ -51,8 +54,7 @@ runs:
               SITE: ${{ inputs.site }}
               RELEASE: ${{ inputs.release }}
           run: |
-              printf -v args '%q ' prepare "$ROOT" "$SITE" "$RELEASE"
-              current=$(ssh "$HOST" "bash -s -- $args" <"$GITHUB_ACTION_PATH/release.sh")
+              current=$("$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$GITHUB_ACTION_PATH/release.sh" prepare "$ROOT" "$SITE" "$RELEASE")
               link_dest=()
               [[ -n "$current" ]] && link_dest=(--link-dest="$current")
               rsync -rlpgoD --checksum --delete "${link_dest[@]}" "$SOURCE_DIR/" "$HOST:$ROOT/_releases/$SITE/$RELEASE/"
@@ -65,8 +67,7 @@ runs:
               RELEASE: ${{ inputs.release }}
               KEEP: ${{ inputs.keep }}
           run: |
-              printf -v args '%q ' activate "$ROOT" "$SITE" "$RELEASE" "$KEEP"
-              ssh "$HOST" "bash -s -- $args" <"$GITHUB_ACTION_PATH/release.sh"
+              "$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$GITHUB_ACTION_PATH/release.sh" activate "$ROOT" "$SITE" "$RELEASE" "$KEEP"
         - name: Check the live site, roll back if it fails
           if: inputs.health-url != ''
           shell: bash
@@ -79,6 +80,5 @@ runs:
               if curl -fsS -o /dev/null --retry 3 --retry-all-errors --retry-delay 3 --max-time 15 "$HEALTH_URL"; then
                   exit 0
               fi
-              printf -v args '%q ' rollback "$ROOT" "$SITE"
-              ssh "$HOST" "bash -s -- $args" <"$GITHUB_ACTION_PATH/release.sh"
+              "$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$GITHUB_ACTION_PATH/release.sh" rollback "$ROOT" "$SITE"
               exit 1

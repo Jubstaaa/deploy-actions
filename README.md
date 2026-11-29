@@ -138,7 +138,7 @@ jobs: { check: { uses: Jubstaaa/deploy-actions/.github/workflows/quality-gate.ym
 
 The status check it reports is **`check / gate`** (`<caller job> / <called job>`): that is the context to require in the `protect-main` ruleset.
 
-Each step runs the project's own `package.json` script, so the tool's version and configuration stay in the project: `format:check`, `lint`, `typecheck`, `test`, `knip`, `jscpd`, `depcruise`, `build`, anything named in `scripts`, then `audit` last so a new advisory never hides author-fixable feedback. Besides those it runs [alint](https://alint.org) over the repository with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML), `actionlint` (with shellcheck) over the repository's workflows, `zizmor` over the workflows (security audit of the workflow files themselves), a Trivy filesystem scan of the whole repository (vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL that have a fix fail; database cached outside the checkout), and, with `gitleaks: true`, a secret scan of the git history — on a pull request every commit in it, so a secret added and removed again within the branch is still caught.
+Each step runs the project's own `package.json` script, so the tool's version and configuration stay in the project: `format:check`, `lint`, `typecheck`, `test`, `knip`, `jscpd`, `depcruise`, `build`, anything named in `scripts`, then `audit` last so a new advisory never hides author-fixable feedback. Besides those it runs [alint](https://alint.org) over the repository with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML), `actionlint` (with shellcheck) over the repository's workflows, `zizmor` over the workflows (the official zizmor action, offline, medium severity and above), a Trivy filesystem scan of the whole repository (vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL that have a fix fail; database cached outside the checkout), and, with `gitleaks: true`, a secret scan of the git history — on a pull request every commit in it, so a secret added and removed again within the branch is still caught.
 
 | Input | Default | |
 | --- | --- | --- |
@@ -154,6 +154,27 @@ Each step runs the project's own `package.json` script, so the tool's version an
 | `env` | `''` | extra environment for the script steps, as `KEY=value` lines; placeholders and flags only, never secrets (workflow inputs are recorded in the run log) |
 
 The job has `contents: read` only, checks out without persisting credentials, and uses its own concurrency group (cancelled on a newer push to the same pull request). Turning a step off is for a step that has nothing to check, never for a failing one: fix it or commit a baseline.
+
+### `setup-alint`
+
+Installs the pinned alint release (SHA-256 checked) and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit.
+
+```yaml
+- id: alint
+  uses: Jubstaaa/deploy-actions/setup-alint@<sha>
+- run: alint check --untrusted -c "${{ steps.alint.outputs.config }}"
+```
+
+### `setup-runtime`
+
+Checks `runtime` (`bun` or `node`), sets that runtime up (same `node-version-file` rules as the gate) and installs from the lockfile (`install: 'false'` skips it). Outputs `run` (`npm run` or `bun run`) and `exec` (`npx` or `bunx`).
+
+```yaml
+- id: runtime
+  uses: Jubstaaa/deploy-actions/setup-runtime@<sha>
+  with: { runtime: node }
+- run: ${{ steps.runtime.outputs.run }} build
+```
 
 ### `release-please`
 
@@ -173,7 +194,7 @@ jobs:
                   private-key: ${{ secrets.APP_PRIVATE_KEY }}
 ```
 
-The token is minted from the `jubstaa-release` GitHub App, narrowed to contents and pull requests, and lasts an hour. A pull request opened with `GITHUB_TOKEN` starts no workflows, so its required checks would never report; one opened with a personal access token works but never expires. `release-type` defaults to `node`. With `major-tag: 'true'` each release also moves `v1` (or `v2`) onto it, for an action people pin by its major. The outputs are `released`, `tag` and `major`, for a later job that publishes. The tag it creates starts any workflow that listens for tags, which `GITHUB_TOKEN` would not.
+The token is minted from the `jubstaa-release` GitHub App, narrowed to contents and pull requests, and lasts an hour. A pull request opened with `GITHUB_TOKEN` starts no workflows, so its required checks would never report; one opened with a personal access token works but never expires. `release-type` defaults to `node`. With `major-tag: 'true'` each release also moves `v1` (or `v2`) onto it through the Git refs API with the App token (no checkout, a lightweight tag, created on the first release), for an action people pin by its major. The outputs are `released`, `tag` and `major`, for a later job that publishes. The tag it creates starts any workflow that listens for tags, which `GITHUB_TOKEN` would not.
 
 ### `doctor` (reusable workflow)
 
@@ -289,12 +310,19 @@ rebuild that happens to come from the same commit.
 The workflows and actions carry no comments, by the same rule as the code: a
 comment cannot be run, so it rots silently. What was worth keeping is here.
 
-- **`compose`, remote commands.** A registry token travels on stdin, never as an
-  argument, so it cannot be read out of `ps` on the host. `ssh` joins its
-  arguments into one string for the remote shell, so each one is quoted with
-  `%q` first and none can inject shell syntax; the database list is joined onto
-  one line so `%q` never needs `$'…'` quoting, which a non-bash login shell
-  would not parse.
+- **Remote commands.** `ssh/run-remote.sh` is the one place that sends a script
+  to the host: arguments are quoted with `%q` so none can inject shell syntax,
+  variables named in `REMOTE_ENV` become the script's environment, and those in
+  `REMOTE_SECRETS` (the registry token) travel on stdin, never in an argument, so
+  they cannot be read out of `ps` on either side. `compose` sends its snapshot
+  functions (`compose/lib/snapshots.sh`) and `remote-deploy.sh` as one stream, so
+  a rollback restores the snapshot the same run took; its settings are named
+  environment variables rather than eleven positional arguments. The database
+  list is joined onto one line so `%q` never needs `$'…'` quoting, which a
+  non-bash login shell would not parse.
+- **Input checks.** `lib/validate.sh` holds the checks the actions share (names,
+  whole numbers, booleans, digests); the host-side scripts repeat the ones that
+  guard the host, since they run there on their own.
 - **`cloudflare`, the version id.** `cloudflare/run-wrangler.sh` reads it from
   wrangler's output file (`WRANGLER_OUTPUT_FILE_PATH`, the `deploy` and
   `version-upload` entries) and only falls back to the log for a wrangler too old
@@ -322,7 +350,7 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against a fake `docker` CLI, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, and runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, and runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`.
 
 ## License
 

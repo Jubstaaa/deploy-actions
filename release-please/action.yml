@@ -45,16 +45,10 @@ runs:
               release-type: ${{ inputs.release-type }}
               token: ${{ steps.app.outputs.token }}
         - if: ${{ inputs.major-tag == 'true' && steps.release.outputs.release_created == 'true' }}
-          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-          with:
-              ref: ${{ steps.release.outputs.tag_name }}
-        - if: ${{ inputs.major-tag == 'true' && steps.release.outputs.release_created == 'true' }}
           shell: bash
           env:
+              GH_TOKEN: ${{ steps.app.outputs.token }}
+              REPO: ${{ github.repository }}
               MAJOR: ${{ steps.release.outputs.major }}
-              TAG: ${{ steps.release.outputs.tag_name }}
-          run: |
-              git config user.name github-actions[bot]
-              git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-              git tag -fa "v$MAJOR" -m "$TAG"
-              git push -f origin "v$MAJOR"
+              SHA: ${{ steps.release.outputs.sha }}
+          run: '"$GITHUB_ACTION_PATH/move-major-tag.sh"'

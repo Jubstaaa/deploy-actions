@@ -1,0 +1,61 @@
+name: Composite actions
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    setup-alint:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - id: alint
+              uses: ./setup-alint
+            - name: Installed and the ruleset fetched
+              env:
+                  CONFIG: ${{ steps.alint.outputs.config }}
+              run: |
+                  alint --version
+                  test -s "$CONFIG"
+
+    setup-runtime:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runtime: bun
+                      node-version-file: ''
+                    - runtime: node
+                      node-version-file: test/fixtures/quality-gate/node/.nvmrc
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - id: runtime
+              uses: ./setup-runtime
+              with:
+                  runtime: ${{ matrix.runtime }}
+                  working-directory: test/fixtures/quality-gate/${{ matrix.runtime }}
+                  node-version-file: ${{ matrix.node-version-file }}
+            - name: Prefixes match the runtime
+              env:
+                  RUN: ${{ steps.runtime.outputs.run }}
+                  EXEC: ${{ steps.runtime.outputs.exec }}
+                  RUNTIME: ${{ matrix.runtime }}
+              working-directory: test/fixtures/quality-gate/${{ matrix.runtime }}
+              run: |
+                  if [ "$RUNTIME" = node ]; then
+                      test "$RUN" = 'npm run' && test "$EXEC" = npx
+                  else
+                      test "$RUN" = 'bun run' && test "$EXEC" = bunx
+                  fi
+                  $RUN probe:extra
