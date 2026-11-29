@@ -54,3 +54,15 @@ jobs:
                 probe:extra
             env: |
                 GATE_ENV_PROBE=passed
+
+    check:
+        needs: [lint, test, quality-gate]
+        if: ${{ !cancelled() }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        steps:
+            - env:
+                  LINT_RESULT: ${{ needs.lint.result }}
+                  TEST_RESULT: ${{ needs.test.result }}
+                  QUALITY_GATE_RESULT: ${{ needs.quality-gate.result }}
+              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success
