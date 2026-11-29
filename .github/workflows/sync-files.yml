@@ -1,0 +1,49 @@
+name: Sync files
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - sync/**
+            - .github/workflows/sync-files.yml
+    schedule:
+        - cron: '23 5 * * 1'
+    workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+    group: sync-files
+    cancel-in-progress: false
+
+jobs:
+    sync:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - id: repos
+              run: |
+                  {
+                      echo 'names<<EOF'
+                      yq -r '.patterns[].repositories[]' sync/files-sync-config.yaml | sed -e 's#^[^/]*/##' -e 's#@.*$##' | sort -u
+                      echo EOF
+                  } >> "$GITHUB_OUTPUT"
+            - id: app
+              uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+              with:
+                  app-id: ${{ vars.APP_ID }}
+                  private-key: ${{ secrets.APP_PRIVATE_KEY }}
+                  owner: ${{ github.repository_owner }}
+                  repositories: ${{ steps.repos.outputs.names }}
+                  permission-contents: write
+                  permission-pull-requests: write
+                  permission-workflows: write
+            - uses: wadackel/files-sync-action@80fcb2d79aa9b44b23b9e2a742d3073a34c0c7bc # v4.0.2
+              with:
+                  github_token: ${{ steps.app.outputs.token }}
+                  config_file: sync/files-sync-config.yaml

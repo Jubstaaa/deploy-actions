@@ -1,0 +1,12 @@
+name: Standard
+
+on:
+    pull_request:
+        types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+    title:
+        permissions: {}
+        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@057b0bd5101553dd013c67c073639708b7a7a395 # v2.6.1

@@ -348,6 +348,23 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
   the checkout, so it never lands in the scanned tree, and per-pull-request
   caching is off because no other pull request could restore it.
 
+## Synced files
+
+Workflow files that are identical across the repositories live once in `sync/workflows/`, and `sync/files-sync-config.yaml` lists which repositories receive which file. [`wadackel/files-sync-action`](https://github.com/wadackel/files-sync-action) (pinned by commit SHA) does the copying: `.github/workflows/sync-files.yml` runs it on a push to `main` that touches `sync/`, every Monday, and on demand. Each target repository gets one pull request on the fixed branch `chore/sync-files`, titled `chore: sync <files> from deploy-actions`; a later run updates that pull request, and closes it when the repository already matches.
+
+| Source | Becomes | For |
+| --- | --- | --- |
+| `sync/workflows/standard.yml` | `.github/workflows/standard.yml` | repositories whose CI calls `quality-gate`, which already runs the repository checks |
+| `sync/workflows/standard-with-doctor.yml` | `.github/workflows/standard.yml` | repositories with their own CI, which add the `doctor` workflow |
+| `sync/workflows/release-please.yml` | `.github/workflows/release-please.yml` | repositories released with the `release-please` action |
+| `sync/workflows/rollback.yml` | `.github/workflows/rollback.yml` | Cloudflare repositories that call `cloudflare-rollback` |
+
+A repository appears in exactly one pattern of the config, the one listing every file it receives, because all patterns share the branch and the pull request. To change what a repository receives, move it to the pattern with the right file set. A repository that is not listed is never touched; `prosbase-v2` keeps its own SSH `rollback.yml` for that reason.
+
+The token is minted from the `jubstaa-release` GitHub App for the listed repositories only, with `contents`, `pull-requests` and `workflows` write (`workflows` because the files live in `.github/workflows`). The App must be installed on every listed repository.
+
+The `deploy-actions` pins inside `sync/workflows/` are the one place to bump: Renovate raises that pull request here (`renovate.json` adds the folder to the `github-actions` manager), and the sync carries it to the other repositories. Renovate must not bump the same files in the target repositories, or the next sync would revert it: the shared preset ignores them there.
+
 ## Development
 
 `shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, and runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`.

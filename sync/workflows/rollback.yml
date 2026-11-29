@@ -1,0 +1,21 @@
+name: Rollback
+
+on:
+    workflow_dispatch:
+        inputs:
+            version:
+                description: 'Version id to serve. Empty rolls back one step.'
+                type: string
+                default: ''
+
+permissions:
+    contents: read
+
+jobs:
+    rollback:
+        uses: Jubstaaa/deploy-actions/.github/workflows/cloudflare-rollback.yml@057b0bd5101553dd013c67c073639708b7a7a395 # v2.6.1
+        with:
+            version: ${{ inputs.version }}
+        secrets:
+            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+            CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
