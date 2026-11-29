@@ -52,6 +52,7 @@ A tag can be re-pushed between the build that tested it and the deploy, so `tag`
 - the host pulls `image@image-digest`, tags it locally as `image:tag` and starts it with `docker compose up --pull never`, so the compose file stays `image: <image>:${IMAGE_TAG:-latest}`;
 - after compose reports healthy, the container's image ID must equal the digest's image ID, or the release is refused and rolled back (this also catches a compose file that ignores `IMAGE_TAG` or sets `pull_policy: always`);
 - `release.env` records `IMAGE_DIGEST` (and `PREVIOUS_DIGEST`), and an automatic rollback restarts the previous release from its recorded digest rather than whatever its tag points at now;
+- the compose file is uploaded as `docker-compose.yml.new` and installed by the host script, which keeps the previous file and puts it back before the old tag restarts on a rollback; the host script takes `flock` on `<app-dir>/.deploy.lock`, so a second deploy of the same app fails instead of interleaving (needs util-linux `flock` on the host);
 - `:latest` is moved to the digest.
 
 ```yaml
