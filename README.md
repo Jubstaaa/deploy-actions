@@ -250,10 +250,20 @@ Every origin is opened on every path, and a page fails the job when:
 | `paths` | `/` | paths opened on every origin, one per line |
 | `expected-texts` | `''` | texts that must be visible, one per line |
 | `wait-for-url` | `0` | seconds to keep retrying each origin before the browser starts, for a deploy that is still coming up |
-| `ignore-platform-csp-violations` | `false` | ignore the CSP violation caused by the inline script Cloudflare JS Detections injects at the edge (see below) |
+| `ignore-platform-csp-violations` | `false` | ignore the CSP violations caused by the inline script Cloudflare JS Detections and the external Cloudflare Web Analytics beacon inject at the edge (see below) |
+| `expected-statuses` | `''` | responses that are expected, one `status:path-suffix` per line, so their console error does not fail the run (see below) |
 | `header-name` | `''` | name of a request header to send, with the `header-value` secret, for a host that lets a secret header past a bot challenge |
 
-**`ignore-platform-csp-violations`.** A site behind Cloudflare with JS Detections on gets an inline script added at the edge (it contains `__CF$cv$params` and `challenge-platform`), which a strict `script-src 'self'` blocks, so every run reported a CSP violation the site's own code does not cause. With the input on, one inline `script-src` violation is ignored for each such script found in the page; Chromium names no source for a blocked inline script (the sample is empty without `report-sample`), so the match is made against the page's inline scripts instead. A second blocked inline script, or any other violation or console error, still fails the run. Turn it on only for hosts that Cloudflare fronts with JS Detections.
+**`ignore-platform-csp-violations`.** A site behind Cloudflare with JS Detections on gets an inline script added at the edge (it contains `__CF$cv$params` and `challenge-platform`), which a strict `script-src 'self'` blocks, so every run reported a CSP violation the site's own code does not cause. With the input on, one inline `script-src` violation is ignored for each such script found in the page; Chromium names no source for a blocked inline script (the sample is empty without `report-sample`), so the match is made against the page's inline scripts instead. A second blocked inline script, or any other violation or console error, still fails the run. Cloudflare Web Analytics likewise injects an external script, `https://static.cloudflareinsights.com/beacon.min.js/<id>`, which a strict CSP blocks. The same input also ignores one `script-src-elem` violation for each script found in the page whose origin is exactly `https://static.cloudflareinsights.com` and whose path starts with `/beacon.min.js`; a blocked script from any other URL still fails. Turn it on only for hosts that Cloudflare fronts with JS Detections or Web Analytics.
+
+**`expected-statuses`.** A page may correctly receive an error status, for example a logged-out dashboard that calls `GET /Users/Profile` and gets 401, and Chromium logs that as the console error `Failed to load resource: the server responded with a status of 401`. Declare it with one `status:path-suffix` per line:
+
+```yaml
+expected-statuses: |
+    401:/Users/Profile
+```
+
+The smoke records every response; a `Failed to load resource` console line is dropped only when a recorded response with that status and a URL path ending in the suffix really occurred, and each such response excuses one line (the same count-based match as above). The same status on another path, another status on that path, or any other console error still fails the run.
 
 When `header-name` and the optional `header-value` secret are both set, the browser sends that header on every request to the listed origins (and only to them, never to a third party the page loads), and the wait step sends it too. A request is sent the header only when it and every redirect hop before it are on one of the listed origins, exactly (scheme, host and port, never a subdomain); a request redirected off those origins is aborted and fails the test. Independently of the header, a page that ends on a different origin than the one requested fails, since a smoke target must stay on its origin; the value is passed through the environment and a curl config on stdin, never an argument or a log line. Unset, nothing changes:
 

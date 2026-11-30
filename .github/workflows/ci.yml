@@ -144,8 +144,55 @@ jobs:
                   export SMOKE_PATHS
                   if bun run test --retries 0; then exit 1; fi
 
+    playwright-smoke-expectations:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            SMOKE_BASE_URLS: http://127.0.0.1:8787
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-runtime
+              with:
+                  working-directory: playwright-smoke
+            - name: Install Chromium
+              working-directory: playwright-smoke
+              run: bunx playwright install --with-deps chromium
+            - name: Start the fixture server
+              env:
+                  EXPECTED_TOKEN: fixture-token
+              run: |
+                  node test/fixtures/smoke-header/server.mjs &
+                  curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
+            - name: The analytics beacon is ignored only when asked, once per script
+              working-directory: playwright-smoke
+              run: |
+                  SMOKE_PATHS=/csp-beacon
+                  export SMOKE_PATHS
+                  if bun run test --retries 0; then exit 1; fi
+                  SMOKE_IGNORE_PLATFORM_CSP=true bun run test --retries 0
+                  SMOKE_PATHS=/csp-beacon-twice SMOKE_IGNORE_PLATFORM_CSP=true bun run test --retries 0
+            - name: Any other external script still fails
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_IGNORE_PLATFORM_CSP: 'true'
+                  SMOKE_PATHS: /csp-external-other
+              run: '! bun run test --retries 0'
+            - name: A declared status excuses its console lines only
+              working-directory: playwright-smoke
+              run: |
+                  SMOKE_PATHS=/status-401
+                  export SMOKE_PATHS
+                  if bun run test --retries 0; then exit 1; fi
+                  SMOKE_EXPECTED_STATUSES=$'401:/Users/Profile' bun run test --retries 0
+                  if SMOKE_EXPECTED_STATUSES=$'404:/Users/Profile' bun run test --retries 0; then exit 1; fi
+                  SMOKE_PATHS=/status-other
+                  export SMOKE_PATHS
+                  if SMOKE_EXPECTED_STATUSES=$'401:/Users/Profile' bun run test --retries 0; then exit 1; fi
+
     check:
-        needs: [lint, test, quality-gate, playwright-smoke, playwright-smoke-header, playwright-smoke-csp]
+        needs: [lint, test, quality-gate, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations]
         if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -157,4 +204,5 @@ jobs:
                   SMOKE_RESULT: ${{ needs.playwright-smoke.result }}
                   SMOKE_HEADER_RESULT: ${{ needs.playwright-smoke-header.result }}
                   SMOKE_CSP_RESULT: ${{ needs.playwright-smoke-csp.result }}
-              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success && test "$SMOKE_RESULT" = success && test "$SMOKE_HEADER_RESULT" = success && test "$SMOKE_CSP_RESULT" = success
+                  SMOKE_EXPECTATIONS_RESULT: ${{ needs.playwright-smoke-expectations.result }}
+              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success && test "$SMOKE_RESULT" = success && test "$SMOKE_HEADER_RESULT" = success && test "$SMOKE_CSP_RESULT" = success && test "$SMOKE_EXPECTATIONS_RESULT" = success

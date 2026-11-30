@@ -20,9 +20,13 @@ on:
                 type: number
                 default: 0
             ignore-platform-csp-violations:
-                description: 'Ignore the Content-Security-Policy violation caused by the inline script Cloudflare JS Detections injects at the edge (one per such script found on the page). Every other violation still fails.'
+                description: 'Ignore the Content-Security-Policy violation caused by the inline script Cloudflare JS Detections injects at the edge and the blocked external Cloudflare Web Analytics script static.cloudflareinsights.com/beacon.min.js (one per such script found on the page). Every other violation still fails.'
                 type: boolean
                 default: false
+            expected-statuses:
+                description: 'Responses that are expected, one status:path-suffix per line, for example 401:/Users/Profile. Chromium logs a failed load as a console error; each such response that really occurred excuses one console line of that status. Every other console error still fails.'
+                type: string
+                default: ''
             header-name:
                 description: 'Name of a request header sent to the checked origins only, for a host that lets a secret header past a bot challenge. Used with the header-value secret; both empty sends nothing.'
                 type: string
@@ -84,6 +88,7 @@ jobs:
                   SMOKE_PATHS: ${{ inputs.paths }}
                   SMOKE_EXPECTED_TEXTS: ${{ inputs.expected-texts }}
                   SMOKE_IGNORE_PLATFORM_CSP: ${{ inputs.ignore-platform-csp-violations }}
+                  SMOKE_EXPECTED_STATUSES: ${{ inputs.expected-statuses }}
                   SMOKE_HEADER_NAME: ${{ inputs.header-name }}
                   SMOKE_HEADER_VALUE: ${{ secrets.header-value }}
               run: bun run test
