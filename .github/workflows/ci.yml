@@ -63,8 +63,40 @@ jobs:
             expected-texts: |
                 documentation examples
 
+    playwright-smoke-header:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            SMOKE_BASE_URLS: http://127.0.0.1:8787
+            SMOKE_EXPECTED_TEXTS: Header fixture
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-runtime
+              with:
+                  working-directory: playwright-smoke
+            - name: Install Chromium
+              working-directory: playwright-smoke
+              run: bunx playwright install --with-deps chromium
+            - name: Start a server that answers 403 without the header
+              env:
+                  EXPECTED_TOKEN: fixture-token
+              run: |
+                  node test/fixtures/smoke-header/server.mjs &
+                  curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
+            - name: Passes with the header
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_HEADER_NAME: x-smoke-token
+                  SMOKE_HEADER_VALUE: fixture-token
+              run: bun run test
+            - name: Fails without it
+              working-directory: playwright-smoke
+              run: '! bun run test --retries 0'
+
     check:
-        needs: [lint, test, quality-gate, playwright-smoke]
+        needs: [lint, test, quality-gate, playwright-smoke, playwright-smoke-header]
         if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -74,4 +106,5 @@ jobs:
                   TEST_RESULT: ${{ needs.test.result }}
                   QUALITY_GATE_RESULT: ${{ needs.quality-gate.result }}
                   SMOKE_RESULT: ${{ needs.playwright-smoke.result }}
-              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success && test "$SMOKE_RESULT" = success
+                  SMOKE_HEADER_RESULT: ${{ needs.playwright-smoke-header.result }}
+              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success && test "$SMOKE_RESULT" = success && test "$SMOKE_HEADER_RESULT" = success

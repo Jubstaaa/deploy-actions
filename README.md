@@ -250,6 +250,20 @@ Every origin is opened on every path, and a page fails the job when:
 | `paths` | `/` | paths opened on every origin, one per line |
 | `expected-texts` | `''` | texts that must be visible, one per line |
 | `wait-for-url` | `0` | seconds to keep retrying each origin before the browser starts, for a deploy that is still coming up |
+| `header-name` | `''` | name of a request header to send, with the `header-value` secret, for a host that lets a secret header past a bot challenge |
+
+When `header-name` and the optional `header-value` secret are both set, the browser sends that header on every request to the listed origins (and only to them, never to a third party the page loads), and the wait step sends it too; the value is passed through the environment and a curl config on stdin, never an argument or a log line. Unset, nothing changes:
+
+```yaml
+jobs:
+    smoke:
+        uses: Jubstaaa/deploy-actions/.github/workflows/playwright-smoke.yml@<sha>
+        with:
+            base-urls: https://test.example.com
+            header-name: x-smoke-token
+        secrets:
+            header-value: ${{ secrets.SMOKE_TOKEN }}
+```
 
 The HTML report is uploaded as the `playwright-report` artifact (14 days), also when the run failed; a failing page is retried twice before it counts. The job has `contents: read` only. The test lives in `playwright-smoke/` of this repository and is checked out at the commit of the called workflow, so pinning the workflow by SHA pins the test too; its dependencies come from that folder's lockfile.
 

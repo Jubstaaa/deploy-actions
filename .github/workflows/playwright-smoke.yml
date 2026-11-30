@@ -19,6 +19,14 @@ on:
                 description: 'Seconds to wait for each origin to answer before the browser starts; 0 skips the wait.'
                 type: number
                 default: 0
+            header-name:
+                description: 'Name of a request header sent to the checked origins only, for a host that lets a secret header past a bot challenge. Used with the header-value secret; both empty sends nothing.'
+                type: string
+                default: ''
+        secrets:
+            header-value:
+                description: 'Value of the header named by header-name.'
+                required: false
 
 permissions:
     contents: read
@@ -54,10 +62,16 @@ jobs:
               env:
                   BASE_URLS: ${{ inputs.base-urls }}
                   WAIT: ${{ inputs.wait-for-url }}
+                  HEADER_NAME: ${{ inputs.header-name }}
+                  HEADER_VALUE: ${{ secrets.header-value }}
               run: |
                   while IFS= read -r url; do
                       [ -n "$url" ] || continue
-                      curl -fsS -o /dev/null --retry "$WAIT" --retry-delay 1 --retry-all-errors --max-time 10 "$url"
+                      if [ -n "$HEADER_NAME" ] && [ -n "$HEADER_VALUE" ]; then
+                          printf 'header = "%s: %s"\n' "$HEADER_NAME" "$HEADER_VALUE" | curl -fsS -o /dev/null --retry "$WAIT" --retry-delay 1 --retry-all-errors --max-time 10 -K - "$url"
+                      else
+                          curl -fsS -o /dev/null --retry "$WAIT" --retry-delay 1 --retry-all-errors --max-time 10 "$url"
+                      fi
                   done <<< "$BASE_URLS"
             - name: Smoke tests
               working-directory: playwright-smoke
@@ -65,6 +79,8 @@ jobs:
                   SMOKE_BASE_URLS: ${{ inputs.base-urls }}
                   SMOKE_PATHS: ${{ inputs.paths }}
                   SMOKE_EXPECTED_TEXTS: ${{ inputs.expected-texts }}
+                  SMOKE_HEADER_NAME: ${{ inputs.header-name }}
+                  SMOKE_HEADER_VALUE: ${{ secrets.header-value }}
               run: bun run test
             - if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
