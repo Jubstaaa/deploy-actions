@@ -27,8 +27,9 @@ for (const baseUrl of baseUrls) {
                 });
             });
 
-            const response = await page.goto(url, { waitUntil: 'networkidle' });
+            const response = await page.goto(url);
             expect(response?.status(), 'HTTP status').toBe(200);
+            await page.waitForLoadState('networkidle');
 
             for (const text of expectedTexts) {
                 await expect(page.getByText(text).first(), `text "${text}"`).toBeVisible();
