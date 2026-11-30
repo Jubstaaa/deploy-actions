@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.8.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.7.0...v2.8.0) (2026-11-30)
+
+
+### Features
+
+* add the playwright-smoke workflow and the sourcemaps action ([#55](https://github.com/Jubstaaa/deploy-actions/issues/55)) ([8479304](https://github.com/Jubstaaa/deploy-actions/commit/84793040cec64996b5352118793f5dd2d9bb2a93))
+
 ## [2.7.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.6.1...v2.7.0) (2026-11-29)
 
 
