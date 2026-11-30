@@ -104,8 +104,48 @@ jobs:
                   if bun run test --retries 0; then exit 1; fi
                   test "$(curl -fsS http://127.0.0.1:8788/seen)" = '{"otherOriginSawHeader":false}'
 
+    playwright-smoke-csp:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            SMOKE_BASE_URLS: http://127.0.0.1:8787
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-runtime
+              with:
+                  working-directory: playwright-smoke
+            - name: Install Chromium
+              working-directory: playwright-smoke
+              run: bunx playwright install --with-deps chromium
+            - name: Start the fixture server
+              env:
+                  EXPECTED_TOKEN: fixture-token
+              run: |
+                  node test/fixtures/smoke-header/server.mjs &
+                  curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
+            - name: The Cloudflare inline script is ignored only when asked
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_PATHS: /csp-cloudflare
+              run: |
+                  if bun run test --retries 0; then exit 1; fi
+                  SMOKE_IGNORE_PLATFORM_CSP=true bun run test --retries 0
+            - name: Any other inline script still fails
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_IGNORE_PLATFORM_CSP: 'true'
+              run: |
+                  SMOKE_PATHS=/csp-other
+                  export SMOKE_PATHS
+                  if bun run test --retries 0; then exit 1; fi
+                  SMOKE_PATHS=/csp-both
+                  export SMOKE_PATHS
+                  if bun run test --retries 0; then exit 1; fi
+
     check:
-        needs: [lint, test, quality-gate, playwright-smoke, playwright-smoke-header]
+        needs: [lint, test, quality-gate, playwright-smoke, playwright-smoke-header, playwright-smoke-csp]
         if: ${{ !cancelled() }}
         runs-on: ubuntu-latest
         timeout-minutes: 2
@@ -116,4 +156,5 @@ jobs:
                   QUALITY_GATE_RESULT: ${{ needs.quality-gate.result }}
                   SMOKE_RESULT: ${{ needs.playwright-smoke.result }}
                   SMOKE_HEADER_RESULT: ${{ needs.playwright-smoke-header.result }}
-              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success && test "$SMOKE_RESULT" = success && test "$SMOKE_HEADER_RESULT" = success
+                  SMOKE_CSP_RESULT: ${{ needs.playwright-smoke-csp.result }}
+              run: test "$LINT_RESULT" = success && test "$TEST_RESULT" = success && test "$QUALITY_GATE_RESULT" = success && test "$SMOKE_RESULT" = success && test "$SMOKE_HEADER_RESULT" = success && test "$SMOKE_CSP_RESULT" = success

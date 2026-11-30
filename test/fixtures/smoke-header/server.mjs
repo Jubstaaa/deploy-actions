@@ -3,7 +3,22 @@ import { createServer } from 'node:http';
 const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Header fixture</title></head><body><main><h1>Header fixture</h1></main></body></html>';
 let otherOriginSawHeader = false;
 
+const cloudflareScript = '<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;window.__CF$cv$params={r:"x",t:"y"};var d=b.createElement("script");d.src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"}})();</script>';
+const otherScript = '<script>document.title = "changed";</script>';
+const strictPage = (scripts) =>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CSP fixture</title></head><body><main><h1>CSP fixture</h1></main>${scripts}</body></html>`;
+const strictPages = {
+    '/csp-cloudflare': strictPage(cloudflareScript),
+    '/csp-other': strictPage(otherScript),
+    '/csp-both': strictPage(cloudflareScript + otherScript),
+};
+
 createServer((request, response) => {
+    if (strictPages[request.url]) {
+        response.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': "script-src 'self'" });
+        response.end(strictPages[request.url]);
+        return;
+    }
     const allowed = request.headers['x-smoke-token'] === process.env.EXPECTED_TOKEN;
     if (request.url === '/redirect' && allowed) {
         response.writeHead(302, { location: 'http://127.0.0.1:8788/landing' });

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 const lines = (name: string, fallback: string[] = []) => {
     const values = (process.env[name] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
@@ -12,6 +12,8 @@ const expectedTexts = lines('SMOKE_EXPECTED_TEXTS');
 const blockingImpacts = ['serious', 'critical'];
 const headerName = process.env.SMOKE_HEADER_NAME ?? '';
 const headerValue = process.env.SMOKE_HEADER_VALUE ?? '';
+const ignorePlatformCsp = process.env.SMOKE_IGNORE_PLATFORM_CSP === 'true';
+const platformScriptMarkers = ['__CF$cv$params', 'challenge-platform'];
 const baseOrigins = new Set(baseUrls.map((baseUrl) => new URL(baseUrl).origin));
 
 const inBase = (requestUrl: string) => baseOrigins.has(new URL(requestUrl).origin);
@@ -20,6 +22,27 @@ const redirectChain = (request: Request) => {
     const urls = [request.url()];
     for (let hop = request.redirectedFrom(); hop; hop = hop.redirectedFrom()) urls.push(hop.url());
     return urls;
+};
+
+type CspViolation = { directive: string; blockedUri: string };
+
+const isInlineScriptViolation = (violation: CspViolation) =>
+    violation.blockedUri === 'inline' && violation.directive.startsWith('script-src');
+
+const countPlatformScripts = (page: Page) =>
+    page.evaluate(
+        (markers) =>
+            [...document.scripts].filter((script) => !script.src && markers.every((marker) => script.text.includes(marker))).length,
+        platformScriptMarkers,
+    );
+
+const unexplainedViolations = async (page: Page, violations: CspViolation[]) => {
+    let platformScripts = ignorePlatformCsp ? await countPlatformScripts(page) : 0;
+    return violations.filter((violation) => {
+        if (!isInlineScriptViolation(violation) || platformScripts === 0) return true;
+        platformScripts -= 1;
+        return false;
+    });
 };
 
 for (const baseUrl of baseUrls) {
@@ -44,13 +67,19 @@ for (const baseUrl of baseUrls) {
                     return route.fulfill({ response });
                 });
             }
+            const cspViolations: CspViolation[] = [];
+            await page.exposeFunction('reportCspViolation', (violation: CspViolation) => cspViolations.push(violation));
             page.on('console', (message) => {
-                if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+                const reportedAsViolation = message.text().includes('Content Security Policy');
+                if (message.type() === 'error' && !reportedAsViolation) problems.push(`console: ${message.text()}`);
             });
             page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
             await page.addInitScript(() => {
                 document.addEventListener('securitypolicyviolation', (event) => {
-                    console.error(`csp: ${event.violatedDirective} blocked ${event.blockedURI}`);
+                    void (window as unknown as { reportCspViolation: (violation: CspViolation) => void }).reportCspViolation({
+                        directive: event.violatedDirective,
+                        blockedUri: event.blockedURI,
+                    });
                 });
             });
 
@@ -69,6 +98,9 @@ for (const baseUrl of baseUrls) {
             const { violations } = await new AxeBuilder({ page }).analyze();
             const blocking = violations.filter((violation) => blockingImpacts.includes(violation.impact ?? ''));
             expect(blocking.map((violation) => `${violation.id}: ${violation.help}`), 'axe violations').toEqual([]);
+            for (const violation of await unexplainedViolations(page, cspViolations)) {
+                problems.push(`csp: ${violation.directive} blocked ${violation.blockedUri}`);
+            }
             expect(problems, 'console errors and CSP violations').toEqual([]);
         });
     }
