@@ -20,7 +20,7 @@ on:
                 type: number
                 default: 0
             ignore-platform-csp-violations:
-                description: 'Ignore the Content-Security-Policy violation caused by the inline script Cloudflare JS Detections injects at the edge and the blocked external Cloudflare Web Analytics script static.cloudflareinsights.com/beacon.min.js (one per such script found on the page). Every other violation still fails.'
+                description: 'Ignore the Content-Security-Policy violation caused by the inline script Cloudflare JS Detections injects at the edge (one per such script found on the page). Every other violation still fails.'
                 type: boolean
                 default: false
             expected-statuses:

@@ -7,15 +7,10 @@ const cloudflareScript = '<script>(function(){function c(){var b=a.contentDocume
 const otherScript = '<script>document.title = "changed";</script>';
 const strictPage = (scripts) =>
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CSP fixture</title></head><body><main><h1>CSP fixture</h1></main>${scripts}</body></html>`;
-const beaconScript = '<script src="https://static.cloudflareinsights.com/beacon.min.js/fixture" defer></script>';
-const otherExternalScript = '<script src="https://static.cloudflareinsights.com/other.js"></script>';
 const strictPages = {
     '/csp-cloudflare': strictPage(cloudflareScript),
     '/csp-other': strictPage(otherScript),
     '/csp-both': strictPage(cloudflareScript + otherScript),
-    '/csp-beacon': strictPage(beaconScript),
-    '/csp-beacon-twice': strictPage(beaconScript + beaconScript),
-    '/csp-external-other': strictPage(otherExternalScript),
 };
 const statusScripts = {
     '/status-401': "fetch('/Users/Profile');fetch('/Users/Profile');",
