@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.9.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.8.1...v2.9.0) (2026-11-30)
+
+
+### Features
+
+* **playwright-smoke:** send an optional secret header to the checked origins ([#59](https://github.com/Jubstaaa/deploy-actions/issues/59)) ([d87e044](https://github.com/Jubstaaa/deploy-actions/commit/d87e0443b651c0e497e164a0a0a2e3532bac820b))
+
+
+### Bug Fixes
+
+* **playwright-smoke:** never send the secret header across a redirect that leaves the checked origins ([#61](https://github.com/Jubstaaa/deploy-actions/issues/61)) ([9073ed8](https://github.com/Jubstaaa/deploy-actions/commit/9073ed800ae3e60c0fc182306266823964a279fe))
+
 ## [2.8.1](https://github.com/Jubstaaa/deploy-actions/compare/v2.8.0...v2.8.1) (2026-11-30)
 
 
