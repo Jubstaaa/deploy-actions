@@ -94,6 +94,15 @@ jobs:
             - name: Fails without it
               working-directory: playwright-smoke
               run: '! bun run test --retries 0'
+            - name: Fails on a redirect to another origin and never sends the header there
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_PATHS: /redirect
+                  SMOKE_HEADER_NAME: x-smoke-token
+                  SMOKE_HEADER_VALUE: fixture-token
+              run: |
+                  if bun run test --retries 0; then exit 1; fi
+                  test "$(curl -fsS http://127.0.0.1:8788/seen)" = '{"otherOriginSawHeader":false}'
 
     check:
         needs: [lint, test, quality-gate, playwright-smoke, playwright-smoke-header]
