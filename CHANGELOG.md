@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.8.1](https://github.com/Jubstaaa/deploy-actions/compare/v2.8.0...v2.8.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** report the HTTP status before waiting for the network to settle ([#57](https://github.com/Jubstaaa/deploy-actions/issues/57)) ([1d6481a](https://github.com/Jubstaaa/deploy-actions/commit/1d6481a011539c42064425ca2e42e534940c1545))
+
 ## [2.8.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.7.0...v2.8.0) (2026-11-30)
 
 
