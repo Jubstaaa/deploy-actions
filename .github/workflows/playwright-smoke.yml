@@ -19,6 +19,10 @@ on:
                 description: 'Seconds to wait for each origin to answer before the browser starts; 0 skips the wait.'
                 type: number
                 default: 0
+            ignore-platform-csp-violations:
+                description: 'Ignore the Content-Security-Policy violation caused by the inline script Cloudflare JS Detections injects at the edge (one per such script found on the page). Every other violation still fails.'
+                type: boolean
+                default: false
             header-name:
                 description: 'Name of a request header sent to the checked origins only, for a host that lets a secret header past a bot challenge. Used with the header-value secret; both empty sends nothing.'
                 type: string
@@ -79,6 +83,7 @@ jobs:
                   SMOKE_BASE_URLS: ${{ inputs.base-urls }}
                   SMOKE_PATHS: ${{ inputs.paths }}
                   SMOKE_EXPECTED_TEXTS: ${{ inputs.expected-texts }}
+                  SMOKE_IGNORE_PLATFORM_CSP: ${{ inputs.ignore-platform-csp-violations }}
                   SMOKE_HEADER_NAME: ${{ inputs.header-name }}
                   SMOKE_HEADER_VALUE: ${{ secrets.header-value }}
               run: bun run test
