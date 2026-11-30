@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.10.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.9.0...v2.10.0) (2026-11-30)
+
+
+### Features
+
+* **playwright-smoke:** optionally ignore the CSP violation of Cloudflare JS Detections ([#64](https://github.com/Jubstaaa/deploy-actions/issues/64)) ([3421d7d](https://github.com/Jubstaaa/deploy-actions/commit/3421d7d6e5c962585bc342b21bcdca1f97970962))
+
+
+### Bug Fixes
+
+* **ci:** stop gitleaks flagging the smoke fixture token ([#62](https://github.com/Jubstaaa/deploy-actions/issues/62)) ([40590a4](https://github.com/Jubstaaa/deploy-actions/commit/40590a4b300b82b67d77ffce86499086be1d2bb8))
+
 ## [2.9.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.8.1...v2.9.0) (2026-11-30)
 
 
