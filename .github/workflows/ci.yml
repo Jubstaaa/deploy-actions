@@ -101,7 +101,7 @@ jobs:
                   SMOKE_HEADER_NAME: x-smoke-token
                   SMOKE_HEADER_VALUE: fixture-token
               run: |
-                  ! bun run test --retries 0
+                  if bun run test --retries 0; then exit 1; fi
                   test "$(curl -fsS http://127.0.0.1:8788/seen)" = '{"otherOriginSawHeader":false}'
 
     check:
