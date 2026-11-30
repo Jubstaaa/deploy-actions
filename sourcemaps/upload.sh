@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/validate.sh"
 
 : "${SENTRY_URL:?}" "${SENTRY_ORG:?}" "${SENTRY_PROJECT:?}" "${SENTRY_AUTH_TOKEN:?}" "${RELEASE:?}" "${DIST_DIR:?}"
