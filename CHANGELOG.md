@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.11.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.10.0...v2.11.0) (2026-11-30)
+
+
+### Features
+
+* **playwright-smoke:** declare expected response statuses and ignore the Cloudflare analytics beacon CSP violation ([#65](https://github.com/Jubstaaa/deploy-actions/issues/65)) ([d5818da](https://github.com/Jubstaaa/deploy-actions/commit/d5818da0e2f8d3b58b136697134d72c8662f4817))
+
 ## [2.10.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.9.0...v2.10.0) (2026-11-30)
 
 
