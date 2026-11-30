@@ -252,7 +252,7 @@ Every origin is opened on every path, and a page fails the job when:
 | `wait-for-url` | `0` | seconds to keep retrying each origin before the browser starts, for a deploy that is still coming up |
 | `header-name` | `''` | name of a request header to send, with the `header-value` secret, for a host that lets a secret header past a bot challenge |
 
-When `header-name` and the optional `header-value` secret are both set, the browser sends that header on every request to the listed origins (and only to them, never to a third party the page loads), and the wait step sends it too; the value is passed through the environment and a curl config on stdin, never an argument or a log line. Unset, nothing changes:
+When `header-name` and the optional `header-value` secret are both set, the browser sends that header on every request to the listed origins (and only to them, never to a third party the page loads), and the wait step sends it too. A request is sent the header only when it and every redirect hop before it are on one of the listed origins, exactly (scheme, host and port, never a subdomain); a request redirected off those origins is aborted and fails the test. Independently of the header, a page that ends on a different origin than the one requested fails, since a smoke target must stay on its origin; the value is passed through the environment and a curl config on stdin, never an argument or a log line. Unset, nothing changes:
 
 ```yaml
 jobs:
