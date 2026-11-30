@@ -84,7 +84,7 @@ jobs:
                   EXPECTED_TOKEN: fixture-token
               run: |
                   node test/fixtures/smoke-header/server.mjs &
-                  curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
+                  curl -fsS -o /dev/null -H "x-smoke-token: $EXPECTED_TOKEN" --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
             - name: Passes with the header
               working-directory: playwright-smoke
               env:
