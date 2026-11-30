@@ -10,6 +10,9 @@ const baseUrls = lines('SMOKE_BASE_URLS');
 const paths = lines('SMOKE_PATHS', ['/']);
 const expectedTexts = lines('SMOKE_EXPECTED_TEXTS');
 const blockingImpacts = ['serious', 'critical'];
+const headerName = process.env.SMOKE_HEADER_NAME ?? '';
+const headerValue = process.env.SMOKE_HEADER_VALUE ?? '';
+const baseOrigins = new Set(baseUrls.map((baseUrl) => new URL(baseUrl).origin));
 
 for (const baseUrl of baseUrls) {
     for (const path of paths) {
@@ -17,6 +20,12 @@ for (const baseUrl of baseUrls) {
 
         test(url, async ({ page }) => {
             const problems: string[] = [];
+            if (headerName && headerValue) {
+                await page.route(
+                    (requested) => baseOrigins.has(requested.origin),
+                    (route) => route.continue({ headers: { ...route.request().headers(), [headerName]: headerValue } }),
+                );
+            }
             page.on('console', (message) => {
                 if (message.type() === 'error') problems.push(`console: ${message.text()}`);
             });
