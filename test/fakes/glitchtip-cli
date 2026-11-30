@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+printf "glitchtip-cli" >>"${FAKE_LOG:?}"
+printf ' <%s>' "$@" >>"$FAKE_LOG"
+echo >>"$FAKE_LOG"

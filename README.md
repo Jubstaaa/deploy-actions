@@ -1,6 +1,6 @@
 # deploy-actions
 
-Composite GitHub Actions and a reusable quality-gate workflow shared by my apps and static sites on a droplet, so every app is checked and deployed the same way and a fix lands in one place.
+Composite GitHub Actions and reusable workflows (quality gate, post-deploy smoke test) shared by my apps and static sites on a droplet, so every app is checked and deployed the same way and a fix lands in one place.
 
 ## Usage
 
@@ -217,6 +217,72 @@ jobs: { title: { uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@<s
 ```
 
 The status check it reports is **`title / title`**. These repositories squash-merge, so the title becomes the commit message, and release-please and a generated changelog read its type. A commit-msg hook would check every local commit that is then thrown away; the title is the one message that survives, it is checked by CI so it cannot be skipped, and it also covers pull requests opened from the web. The types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci`, `chore` and `revert`. List `edited` among the caller's event types, or fixing a title will not re-run the check.
+
+### `playwright-smoke` (reusable workflow)
+
+Opens already deployed pages in Chromium after a deploy. It needs no secrets and writes nothing to the sites it visits:
+
+```yaml
+jobs:
+    smoke:
+        uses: Jubstaaa/deploy-actions/.github/workflows/playwright-smoke.yml@<sha>
+        with:
+            base-urls: |
+                https://app.example.com
+                https://admin.example.com
+            paths: |
+                /
+                /login
+            expected-texts: |
+                Sign in
+```
+
+Every origin is opened on every path, and a page fails the job when:
+
+- the response status is not 200;
+- the page logs a console error, throws an uncaught error, or the browser reports a Content-Security-Policy violation;
+- [axe](https://github.com/dequelabs/axe-core) finds a `serious` or `critical` accessibility violation;
+- a text from `expected-texts` is not visible (the same texts are looked for on every page).
+
+| Input | Default | |
+| --- | --- | --- |
+| `base-urls` | — | origins to check, one per line |
+| `paths` | `/` | paths opened on every origin, one per line |
+| `expected-texts` | `''` | texts that must be visible, one per line |
+| `wait-for-url` | `0` | seconds to keep retrying each origin before the browser starts, for a deploy that is still coming up |
+
+The HTML report is uploaded as the `playwright-report` artifact (14 days), also when the run failed; a failing page is retried twice before it counts. The job has `contents: read` only. The test lives in `playwright-smoke/` of this repository and is checked out at the commit of the called workflow, so pinning the workflow by SHA pins the test too; its dependencies come from that folder's lockfile.
+
+To run it after a deploy, call it from a job that `needs` the deploy job, or from a `workflow_run` workflow that waits for the deploy workflow.
+
+### `sourcemaps`
+
+Creates a release on a [GlitchTip](https://glitchtip.com/documentation/cli) server and uploads a build's source maps to it:
+
+```yaml
+- run: bun run build
+- uses: Jubstaaa/deploy-actions/sourcemaps@<sha>
+  with:
+      url: https://glitchtip.example.com
+      org: my-org
+      project: web
+      auth-token: ${{ secrets.GLITCHTIP_AUTH_TOKEN }}
+      dist-dir: dist
+      # release: ${{ github.sha }}
+```
+
+| Input | Default | |
+| --- | --- | --- |
+| `url` | — | base URL of the GlitchTip server |
+| `org`, `project` | — | organization and project slugs |
+| `auth-token` | — | API token with release and source map scopes |
+| `release` | `github.sha` | release name; it has to equal the release the app reports in its events |
+| `dist-dir` | `dist` | build output holding the JavaScript and its `.map` files |
+| `version`, `sha256` | current pin | glitchtip-cli release and the checksum of its linux x86_64 binary; a bump is one edit |
+
+It runs `releases new`, `sourcemaps inject` (adds debug IDs to the files), `sourcemaps upload --release` and `releases finalize`. **Run it before the deploy step**, because `inject` rewrites the build output and the deployed files must be the ones that carry the debug IDs. The token travels in the `SENTRY_AUTH_TOKEN` environment variable, never in an argument; it fails before any request when `dist-dir` holds no `.map` file.
+
+**Why `glitchtip-cli` and not `sentry-cli`.** GlitchTip's documentation describes `glitchtip-cli` for releases and source maps and does not state that `sentry-cli` is supported. `sentry-cli` uploads have been reported to fail against GlitchTip because an endpoint is missing ([issue 342](https://gitlab.com/glitchtip/glitchtip-backend/-/issues/342)). `glitchtip-cli` reads the same `SENTRY_URL`, `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` variables, so moving to another server is the `url` input. The binary is downloaded from its GitLab release and checked against a pinned SHA-256, like `setup-alint`.
 
 ### `cloudflare`
 
