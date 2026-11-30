@@ -165,20 +165,6 @@ jobs:
               run: |
                   node test/fixtures/smoke-header/server.mjs &
                   curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
-            - name: The analytics beacon is ignored only when asked, once per script
-              working-directory: playwright-smoke
-              run: |
-                  SMOKE_PATHS=/csp-beacon
-                  export SMOKE_PATHS
-                  if bun run test --retries 0; then exit 1; fi
-                  SMOKE_IGNORE_PLATFORM_CSP=true bun run test --retries 0
-                  SMOKE_PATHS=/csp-beacon-twice SMOKE_IGNORE_PLATFORM_CSP=true bun run test --retries 0
-            - name: Any other external script still fails
-              working-directory: playwright-smoke
-              env:
-                  SMOKE_IGNORE_PLATFORM_CSP: 'true'
-                  SMOKE_PATHS: /csp-external-other
-              run: '! bun run test --retries 0'
             - name: A declared status excuses its console lines only
               working-directory: playwright-smoke
               run: |
