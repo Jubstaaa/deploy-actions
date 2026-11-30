@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [2.11.1](https://github.com/Jubstaaa/deploy-actions/compare/v2.11.0...v2.11.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** drop the Cloudflare analytics beacon exemption ([#67](https://github.com/Jubstaaa/deploy-actions/issues/67)) ([7d8bdbe](https://github.com/Jubstaaa/deploy-actions/commit/7d8bdbe8cfd6f058bc3e95562698e53a756bb72a))
+
 ## [2.11.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.10.0...v2.11.0) (2026-11-30)
 
 
