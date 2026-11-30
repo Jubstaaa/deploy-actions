@@ -59,3 +59,26 @@ jobs:
                       test "$RUN" = 'bun run' && test "$EXEC" = bunx
                   fi
                   $RUN probe:extra
+
+    sourcemaps:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - id: action
+              uses: ./sourcemaps
+              continue-on-error: true
+              with:
+                  url: https://glitchtip.example.com
+                  org: my-org
+                  project: web
+                  auth-token: unused
+                  dist-dir: does-not-exist
+            - name: Installed, and stopped at the input check before any server call
+              env:
+                  OUTCOME: ${{ steps.action.outcome }}
+              run: |
+                  glitchtip-cli --version
+                  test "$OUTCOME" = failure
