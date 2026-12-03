@@ -444,7 +444,7 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
 
 ## Synced files
 
-Workflow files that are identical across the repositories live once in `sync/workflows/`, and `sync/files-sync-config.yaml` lists which repositories receive which file. [`wadackel/files-sync-action`](https://github.com/wadackel/files-sync-action) (pinned by commit SHA) does the copying: `.github/workflows/sync-files.yml` runs it on a push to `main` that touches `sync/`, every Monday, and on demand. Each target repository gets one pull request on the fixed branch `chore/sync-files`, titled `chore: sync <files> from deploy-actions`; a later run updates that pull request, and closes it when the repository already matches.
+Files that are identical across the repositories live once in `sync/`, and `sync/files-sync-config.yaml` lists which repositories receive which file. [`wadackel/files-sync-action`](https://github.com/wadackel/files-sync-action) (pinned by commit SHA) does the copying: `.github/workflows/sync-files.yml` runs it on a push to `main` that touches `sync/`, every Monday, and on demand. Each target repository gets one pull request on the fixed branch `chore/sync-files`, titled `chore: sync <files> from deploy-actions`; a later run updates that pull request, and closes it when the repository already matches.
 
 | Source | Becomes | For |
 | --- | --- | --- |
@@ -452,8 +452,9 @@ Workflow files that are identical across the repositories live once in `sync/wor
 | `sync/workflows/standard-with-doctor.yml` | `.github/workflows/standard.yml` | repositories with their own CI, which add the `doctor` workflow |
 | `sync/workflows/release-please.yml` | `.github/workflows/release-please.yml` | repositories released with the `release-please` action |
 | `sync/workflows/rollback.yml` | `.github/workflows/rollback.yml` | Cloudflare repositories that call `cloudflare-rollback` |
+| `sync/CODEOWNERS` | `.github/CODEOWNERS` | every listed repository, so a pull request from anyone else requests a review from the owner and notifies them |
 
-A repository appears in exactly one pattern of the config, the one listing every file it receives, because all patterns share the branch and the pull request. To change what a repository receives, move it to the pattern with the right file set. A repository that is not listed is never touched; `prosbase-v2` keeps its own SSH `rollback.yml` for that reason.
+A repository appears in exactly one workflow pattern of the config, the one listing every file it receives, because those patterns share the branch and the pull request. The `CODEOWNERS` pattern lists every repository and has its own branch, `chore/sync-codeowners`, so it never collides with them. To change what a repository receives, move it to the pattern with the right file set. A repository that is not listed is never touched; `prosbase-v2` keeps its own SSH `rollback.yml` for that reason.
 
 The token is minted from the `jubstaa-release` GitHub App for the listed repositories only, with `contents`, `pull-requests` and `workflows` write (`workflows` because the files live in `.github/workflows`). The App must be installed on every listed repository.
 

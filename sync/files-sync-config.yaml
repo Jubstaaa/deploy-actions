@@ -82,3 +82,41 @@ patterns:
           subject: sync standard.yml from deploy-actions
       pull_request:
           title: 'chore: sync standard.yml from deploy-actions'
+
+    - files:
+          - from: sync/CODEOWNERS
+            to: .github/CODEOWNERS
+      repositories:
+          - Jubstaaa/acw-istanbul
+          - Jubstaaa/auto-watch
+          - Jubstaaa/brief
+          - Jubstaaa/configs
+          - Jubstaaa/deploy-actions
+          - Jubstaaa/font-mapper
+          - Jubstaaa/haccoo
+          - Jubstaaa/hono-telescope
+          - Jubstaaa/iconstate
+          - Jubstaaa/lol-config-editor
+          - Jubstaaa/pixel-guess
+          - Jubstaaa/portfolio
+          - Jubstaaa/prosbase-v2
+          - Jubstaaa/protect-main
+          - Jubstaaa/skills
+          - Jubstaaa/standup-mr
+          - Jubstaaa/statbox
+          - Jubstaaa/tailwind-hitslop
+          - Jubstaaa/upbeat
+          - Jubstaaa/waqt
+          - Jubstaaa/waqt-api
+          - Jubstaaa/webgooh
+          - Jubstaaa/webgooh-proxy
+          - Jubstaaa/x-dm-export
+          - Jubstaaa/x-unfollow
+          - Jubstaaa/yasin-rofcanin
+          - Jubstaaa/yasin-rofcanin-site
+      branch:
+          format: chore/sync-codeowners
+      commit:
+          subject: sync CODEOWNERS from deploy-actions
+      pull_request:
+          title: 'chore: sync CODEOWNERS from deploy-actions'
