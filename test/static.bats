@@ -1,56 +1,23 @@
 #!/usr/bin/env bats
-# static/release.sh against a temporary sites root.
+# static/release.sh: prepare, upload and activate through the host's forced command.
 
 setup() {
-    root="$BATS_TEST_TMPDIR/sites"
-    mkdir -p "$root"
+    export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
+    export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
+    : >"$FAKE_LOG"
     script="$BATS_TEST_DIRNAME/../static/release.sh"
 }
 
-publish() {
-    bash "$script" prepare "$root" site "$1" >/dev/null
-    mkdir -p "$root/_releases/site/$1"
-    echo "$1" >"$root/_releases/site/$1/index.html"
-    bash "$script" activate "$root" site "$1" "${2:-5}"
-}
-
-@test "the first run keeps the existing directory as the initial release" {
-    mkdir -p "$root/site"
-    echo old >"$root/site/index.html"
-    publish r1
-    [ "$(readlink "$root/site")" = "_releases/site/r1" ]
-    [ "$(cat "$root/_releases/site/initial/index.html")" = old ]
-    grep -qx 'PREVIOUS=initial' "$root/_releases/site/release.env"
-}
-
-@test "rollback switches back to the previous release" {
-    publish r1
-    publish r2
-    bash "$script" rollback "$root" site || true
-    [ "$(cat "$root/site/index.html")" = r1 ]
-}
-
-@test "only the newest releases are kept, never the live or the previous one" {
-    for r in r1 r2 r3 r4; do publish "$r" 2; done
-    [ -d "$root/_releases/site/r4" ]
-    [ -d "$root/_releases/site/r3" ]
-    [ ! -d "$root/_releases/site/r1" ]
-}
-
-@test "preparing the live release again does not take the site down" {
-    publish r1
-    run bash "$script" prepare "$root" site r1
+@test "the upload hard-links against the live release" {
+    FAKE_SSH_OUTPUT=r1 run "$script" droplet out r2 5
     [ "$status" -eq 0 ]
-    [ -z "$output" ]
-    [ "$(cat "$root/site/index.html")" = r1 ]
+    [ "$(sed -n 1p "$FAKE_LOG")" = "ssh droplet prepare r2" ]
+    [ "$(sed -n 2p "$FAKE_LOG")" = "rsync -rlpgoD --checksum --delete --link-dest=/r1 out/ droplet:r2/" ]
+    [ "$(sed -n 3p "$FAKE_LOG")" = "ssh droplet activate r2 5" ]
 }
 
-@test "a non-numeric keep is refused before the live link moves" {
-    publish r1
-    bash "$script" prepare "$root" site r2 >/dev/null
-    mkdir -p "$root/_releases/site/r2"
-    echo r2 >"$root/_releases/site/r2/index.html"
-    run bash "$script" activate "$root" site r2 five
-    [ "$status" -ne 0 ]
-    [ "$(cat "$root/site/index.html")" = r1 ]
+@test "the first release has nothing to link against" {
+    run "$script" droplet out r1 5
+    [ "$status" -eq 0 ]
+    grep -qx "rsync -rlpgoD --checksum --delete out/ droplet:r1/" "$FAKE_LOG"
 }

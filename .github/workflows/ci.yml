@@ -18,8 +18,7 @@ jobs:
                   persist-credentials: false
             - name: shellcheck
               run: |
-                  find . -name '*.sh' -not -path './.git/*' -not -path ./compose/lib/snapshots.sh -not -path ./compose/remote-deploy.sh -exec shellcheck {} +
-                  cat compose/lib/snapshots.sh compose/remote-deploy.sh | shellcheck -
+                  find . -name '*.sh' -not -path './.git/*' -exec shellcheck {} +
 
     test:
         runs-on: ubuntu-latest
@@ -28,12 +27,10 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - name: Install bats and sqlite3
-              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3
+            - name: Install bats
+              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats
             - name: bats
               run: bats test
-            - name: bats as root (snapshots switch to the database owner)
-              run: sudo bats test/compose-snapshots.bats
 
     quality-gate:
         strategy:

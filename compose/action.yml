@@ -1,89 +1,46 @@
-name: Health-gated compose deploy
+name: Health-gated compose release
 description: >-
-    Deploys one image tag with `docker compose up --wait`, rolls back to the previously
-    running tag when the new one never becomes healthy, removes this app's old images,
-    and moves :latest to the released image. With image-digest, the exact tested image
-    is pulled by digest and verified in the running container. Optionally snapshots SQLite databases before
-    each release and puts them back on rollback. Expects the `ssh` action to have set up the host alias first, and the compose
-    file to use `image: <image>:${IMAGE_TAG:-latest}`.
+    Releases one image tag of an app on the host through the forced command the
+    deploy key is bound to (deploy-app in webgooh-stacks). The host owns the compose
+    file and every other setting; the action sends only the tag, the digest of the
+    tested image and, for a private image, a short-lived registry token on stdin.
+    The host deploys behind compose's health gate, rolls back on failure, snapshots
+    SQLite databases and prunes old images. Then :latest is moved to the released image.
+    Expects the `ssh` action to have set up the host alias first.
 inputs:
     host-alias:
         description: SSH alias written by the `ssh` action.
         required: false
         default: droplet
-    app-dir:
-        description: Directory on the host that holds the compose file, e.g. /opt/acw.
-        required: true
-    compose-file:
-        description: Compose file in the repository to upload to app-dir.
-        required: false
-        default: docker-compose.yml
-    service:
-        description: Compose service to deploy.
-        required: false
-        default: app
-    container:
-        description: Container name of that service (to find the running tag for rollback).
-        required: true
     image:
-        description: Image name without tag, e.g. ghcr.io/owner/app.
+        description: Image name without tag, e.g. ghcr.io/owner/app; used to move :latest.
         required: true
     tag:
-        description: Tag to deploy, normally the full commit SHA.
+        description: Tag to release, normally the full commit SHA.
         required: true
     image-digest:
         description: >-
             Digest of the tested image (sha256:...), e.g. the build job's docker/build-push-action
-            `digest` output. When set, <image>@<digest> is pulled and run under `tag`, the running
-            container must have that image's ID or the release is rolled back, the digest is
-            recorded in release.env, and :latest is moved to it. Empty keeps the tag-only behaviour.
+            `digest` output. The host then runs exactly that image under `tag` and records the
+            digest, and :latest moves to it. Empty releases by tag only.
         required: false
         default: ''
-    health-url:
-        description: >-
-            URL checked from the host after compose reports healthy, e.g. http://127.0.0.1:3000/.
-            Point it at an endpoint that touches the database (e.g. /api/health) so a release
-            that cannot read its data is rolled back.
-        required: true
     registry-user:
-        description: Registry user for private images; leave empty for public ones.
+        description: Registry user for a private image (the host's deploy.env says PRIVATE_IMAGE=true); empty for public ones.
         required: false
         default: ''
     registry-token:
-        description: Registry token for private images (e.g. GITHUB_TOKEN with packages:read).
+        description: Registry token for a private image (GITHUB_TOKEN with packages:read).
         required: false
         default: ''
-    keep-images:
-        description: >-
-            This app's image tags to keep on the host after a healthy release, counting the
-            live tag and the previous one (the rollback target), which are always kept.
-            Older tags of `image` and its untagged images are removed; other repositories
-            are never touched. 0 turns pruning off.
-        required: false
-        default: '2'
-    sqlite-snapshot:
-        description: >-
-            Host paths of SQLite databases inside app-dir, one per line. Before the new tag
-            starts, each is copied with SQLite's online backup API to
-            <app-dir>/snapshots/<name>-<running tag>-<UTC>.sqlite and integrity-checked; a
-            failed snapshot fails the deploy before anything changes. If the release is rolled
-            back, the service is stopped and the snapshot is put back before the previous tag
-            starts. Needs the sqlite3 CLI on the host. Empty (the default) turns it off.
-        required: false
-        default: ''
-    keep-snapshots:
-        description: Snapshots kept per database (newest first, at least 1).
-        required: false
-        default: '5'
     restore-snapshot:
         description: >-
-            Manual rollback across a migration: 'true' starts `tag` on the newest snapshot
-            taken while `tag` was running, discarding every write made since. The replaced
-            database is kept as <db>.failed-<UTC>. Needs sqlite-snapshot.
+            Manual rollback across a migration: 'true' starts `tag` on the newest SQLite
+            snapshot taken while `tag` was running, discarding every write made since.
         required: false
         default: 'false'
     promote-latest:
-        description: Point :latest at the released image (its digest when image-digest is set) after a healthy deploy (needs a registry login on the runner).
+        description: Point :latest at the released image (its digest when image-digest is set) after a healthy release (needs a registry login on the runner).
         required: false
         default: 'true'
 runs:
@@ -94,60 +51,24 @@ runs:
           env:
               TAG: ${{ inputs.tag }}
               DIGEST: ${{ inputs.image-digest }}
-              KEEP: ${{ inputs.keep-images }}
-              KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
               RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
               PROMOTE_LATEST: ${{ inputs.promote-latest }}
           run: |
               source "$GITHUB_ACTION_PATH/../lib/validate.sh"
               require_name tag "$TAG"
               require_digest_or_empty image-digest "$DIGEST"
-              require_uint keep-images "$KEEP"
-              require_positive keep-snapshots "$KEEP_SNAPSHOTS"
               require_bool restore-snapshot "$RESTORE_SNAPSHOT"
               require_bool promote-latest "$PROMOTE_LATEST"
-        - name: Upload compose file
+        - name: Release through the forced command
           shell: bash
           env:
               HOST: ${{ inputs.host-alias }}
-              APP_DIR: ${{ inputs.app-dir }}
-              COMPOSE_FILE_PATH: ${{ inputs.compose-file }}
-          run: scp "$COMPOSE_FILE_PATH" "$HOST:$APP_DIR/docker-compose.yml.new"
-        - name: Deploy with automatic rollback
-          shell: bash
-          env:
-              HOST: ${{ inputs.host-alias }}
-              APP_DIR: ${{ inputs.app-dir }}
-              SERVICE: ${{ inputs.service }}
-              CONTAINER: ${{ inputs.container }}
-              IMAGE: ${{ inputs.image }}
               TAG: ${{ inputs.tag }}
-              HEALTH_URL: ${{ inputs.health-url }}
+              DIGEST: ${{ inputs.image-digest }}
+              RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
               REGISTRY_USER: ${{ inputs.registry-user }}
               REGISTRY_TOKEN: ${{ inputs.registry-token }}
-              SQLITE_DBS: ${{ inputs.sqlite-snapshot }}
-              KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
-              RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
-              DIGEST: ${{ inputs.image-digest }}
-          run: |
-              SQLITE_DBS=${SQLITE_DBS//$'\n'/ }
-              export SQLITE_DBS
-              bundle="$RUNNER_TEMP/remote-deploy.sh"
-              cat "$GITHUB_ACTION_PATH/lib/snapshots.sh" "$GITHUB_ACTION_PATH/remote-deploy.sh" >"$bundle"
-              REMOTE_ENV="APP_DIR SERVICE CONTAINER IMAGE TAG HEALTH_URL REGISTRY_USER SQLITE_DBS KEEP_SNAPSHOTS RESTORE_SNAPSHOT DIGEST" \
-                  REMOTE_SECRETS="REGISTRY_TOKEN" \
-                  "$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$bundle"
-        - name: Prune this app's old images
-          if: inputs.keep-images != '0'
-          shell: bash
-          env:
-              HOST: ${{ inputs.host-alias }}
-              APP_DIR: ${{ inputs.app-dir }}
-              IMAGE: ${{ inputs.image }}
-              KEEP: ${{ inputs.keep-images }}
-          run: |
-              "$GITHUB_ACTION_PATH/../ssh/run-remote.sh" "$HOST" "$GITHUB_ACTION_PATH/prune-images.sh" "$APP_DIR" "$IMAGE" "$KEEP" ||
-                  echo "::warning::image prune failed; old images remain on disk"
+          run: '"$GITHUB_ACTION_PATH/release.sh" "$HOST" "$TAG" "$DIGEST" "$RESTORE_SNAPSHOT"'
         - name: Promote :latest
           if: inputs.promote-latest == 'true'
           shell: bash
