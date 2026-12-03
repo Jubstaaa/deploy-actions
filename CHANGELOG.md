@@ -14,6 +14,17 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.11.1...v3.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* release apps and static sites through host forced commands ([#69](https://github.com/Jubstaaa/deploy-actions/issues/69))
+
+### Features
+
+* release apps and static sites through host forced commands ([#69](https://github.com/Jubstaaa/deploy-actions/issues/69)) ([462c16b](https://github.com/Jubstaaa/deploy-actions/commit/462c16bcf1842de34021d19b5aea2a3a9f80be61))
+
 ## [2.11.1](https://github.com/Jubstaaa/deploy-actions/compare/v2.11.0...v2.11.1) (2026-11-30)
 
 
