@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
-echo "ssh $1" >>"${FAKE_LOG:?}"
+# Stand-in for ssh: records the host, the remote command and what arrived on stdin,
+# and prints FAKE_SSH_OUTPUT (for prepare).
+host="$1"
 shift
-exec bash -c "$*"
+printf 'ssh %s %s\n' "$host" "$*" >>"${FAKE_LOG:?}"
+stdin=$(cat)
+[[ -z "$stdin" ]] || printf 'stdin %s\n' "${stdin//$'\n'/|}" >>"$FAKE_LOG"
+printf '%s' "${FAKE_SSH_OUTPUT:-}"
