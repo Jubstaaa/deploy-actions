@@ -1,0 +1,27 @@
+name: Image scan
+description: >-
+    Scans a built container image for vulnerabilities with Trivy and fails on any
+    HIGH or CRITICAL finding that has a fixed version. The gate's Trivy scans the
+    repository; only an image scan sees the OS packages of the base image, so every
+    repository that builds an image runs this before pushing it.
+author: Jubstaaa
+
+inputs:
+    image:
+        description: Image reference to scan, normally the loaded candidate, for example ghcr.io/owner/app:candidate.
+        required: true
+
+runs:
+    using: composite
+    steps:
+        - name: Trivy (image)
+          uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+          with:
+              image-ref: ${{ inputs.image }}
+              scanners: vuln
+              severity: HIGH,CRITICAL
+              ignore-unfixed: true
+              exit-code: '1'
+              version: v0.76.2
+              cache-dir: ${{ runner.temp }}/trivy
+              cache: 'false'

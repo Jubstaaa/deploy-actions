@@ -63,6 +63,16 @@ The host keeps the newest `keep` releases (default 5).
 
 Rollback by hand: re-run the deploy for an older commit.
 
+### `image-scan`
+
+Scans a built image with Trivy before it is pushed and fails on any HIGH or CRITICAL finding that has a fixed version (`ignore-unfixed`). The gate's Trivy scans the repository and the Dockerfile; only an image scan sees the OS packages of the base image, which is where most container CVEs live. Every repository that builds an image runs it on the loaded candidate:
+
+```yaml
+- uses: Jubstaaa/deploy-actions/image-scan@<sha>
+  with:
+      image: ghcr.io/me/myapp:candidate
+```
+
 ### `quality-gate` (reusable workflow)
 
 The pull-request gate every project runs as its required `check`:
