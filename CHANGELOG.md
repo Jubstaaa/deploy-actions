@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.1.3](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.2...v3.1.3) (2026-12-04)
+
+
+### Performance Improvements
+
+* **alint:** install the prebuilt binary instead of building it on every run ([#96](https://github.com/Jubstaaa/deploy-actions/issues/96)) ([78b7a96](https://github.com/Jubstaaa/deploy-actions/commit/78b7a961b37a7642fd2f3dd88b2a6793ca14ef51))
+
 ## [3.1.2](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.1...v3.1.2) (2026-12-04)
 
 
