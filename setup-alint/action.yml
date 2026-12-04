@@ -1,17 +1,13 @@
 name: Set up alint
 description: >-
-    Installs the pinned alint release, checking its SHA-256, and fetches the
-    @jubstaa/config alint ruleset. The version and checksum live here only, so a
-    bump is one edit.
+    Builds the pinned alint version from crates.io (its GitHub releases are gone),
+    cached per version, and fetches the @jubstaa/config alint ruleset. The version
+    lives here only, so a bump is one edit.
 inputs:
     version:
-        description: alint release to install.
+        description: alint version on crates.io.
         required: false
-        default: v0.23.0
-    sha256:
-        description: SHA-256 of that release's x86_64 linux musl archive.
-        required: false
-        default: 31963e2a5eb2a8bae5558a0cd168a021f03c905c67fba0b02cd8ecae664c7140
+        default: 0.23.0
     config-version:
         description: Version range of @jubstaa/config the ruleset comes from.
         required: false
@@ -23,17 +19,20 @@ outputs:
 runs:
     using: composite
     steps:
-        - name: Install alint
+        - name: Restore alint
+          id: alint-cache
+          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          with:
+              path: ~/.cargo/bin/alint
+              key: alint-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
+        - name: Install alint from crates.io
           shell: bash
           env:
               ALINT_VERSION: ${{ inputs.version }}
-              ALINT_SHA256: ${{ inputs.sha256 }}
+              CACHE_HIT: ${{ steps.alint-cache.outputs.cache-hit }}
           run: |
-              archive="alint-${ALINT_VERSION}-x86_64-unknown-linux-musl"
-              curl -fsSL -o "$RUNNER_TEMP/alint.tar.gz" "https://github.com/asamarts/alint/releases/download/${ALINT_VERSION}/${archive}.tar.gz"
-              echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tar.gz" | sha256sum -c -
-              tar -xzf "$RUNNER_TEMP/alint.tar.gz" -C "$RUNNER_TEMP" "$archive/alint"
-              sudo install -m 0755 "$RUNNER_TEMP/$archive/alint" /usr/local/bin/alint
+              [[ "$CACHE_HIT" == true ]] || cargo install alint --version "$ALINT_VERSION" --locked
+              sudo install -m 0755 "$HOME/.cargo/bin/alint" /usr/local/bin/alint
         - id: ruleset
           name: Fetch the ruleset
           shell: bash

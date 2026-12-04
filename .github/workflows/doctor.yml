@@ -12,8 +12,7 @@ permissions:
     contents: read
 
 env:
-    ALINT_VERSION: v0.23.0
-    ALINT_SHA256: 31963e2a5eb2a8bae5558a0cd168a021f03c905c67fba0b02cd8ecae664c7140
+    ALINT_VERSION: 0.23.0
 
 jobs:
     doctor:
@@ -23,13 +22,18 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - name: Install alint
+            - name: Restore alint
+              id: alint-cache
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ~/.cargo/bin/alint
+                  key: alint-${{ env.ALINT_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+            - name: Install alint from crates.io
+              env:
+                  CACHE_HIT: ${{ steps.alint-cache.outputs.cache-hit }}
               run: |
-                  archive="alint-${ALINT_VERSION}-x86_64-unknown-linux-musl"
-                  curl -fsSL -o "$RUNNER_TEMP/alint.tar.gz" "https://github.com/asamarts/alint/releases/download/${ALINT_VERSION}/${archive}.tar.gz"
-                  echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tar.gz" | sha256sum -c -
-                  tar -xzf "$RUNNER_TEMP/alint.tar.gz" -C "$RUNNER_TEMP"
-                  echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
+                  [[ "$CACHE_HIT" == true ]] || cargo install alint --version "$ALINT_VERSION" --locked
+                  sudo install -m 0755 "$HOME/.cargo/bin/alint" /usr/local/bin/alint
             - name: Fetch the ruleset
               env:
                   CONFIG_VERSION: ${{ inputs.config-version }}
