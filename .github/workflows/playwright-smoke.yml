@@ -76,7 +76,10 @@ jobs:
                   while IFS= read -r url; do
                       [ -n "$url" ] || continue
                       if [ -n "$HEADER_NAME" ] && [ -n "$HEADER_VALUE" ]; then
-                          printf 'header = "%s: %s"\n' "$HEADER_NAME" "$HEADER_VALUE" | curl -fsS -o /dev/null --retry "$WAIT" --retry-delay 1 --retry-all-errors --max-time 10 -K - "$url"
+                          line="$HEADER_NAME: $HEADER_VALUE"
+                          line=${line//\\/\\\\}
+                          line=${line//\"/\\\"}
+                          printf 'header = "%s"\n' "$line" | curl -fsS -o /dev/null --retry "$WAIT" --retry-delay 1 --retry-all-errors --max-time 10 -K - "$url"
                       else
                           curl -fsS -o /dev/null --retry "$WAIT" --retry-delay 1 --retry-all-errors --max-time 10 "$url"
                       fi
