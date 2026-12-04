@@ -81,10 +81,22 @@ for (const baseUrl of baseUrls) {
                         problems.push(`redirect left the checked origins: ${chain.join(' <- ')}`);
                         return route.abort();
                     }
-                    const response = await route.fetch({
-                        headers: { ...request.headers(), [headerName]: headerValue },
-                        maxRedirects: 0,
-                    });
+                    const headers = { ...request.headers(), [headerName]: headerValue };
+                    let response = await route.fetch({ headers, maxRedirects: 0 });
+                    // The browser follows a fulfilled redirect of a navigation through this
+                    // route again, but not one of a fetch or a subresource, which would then
+                    // go out without the header. Those are followed here, on the checked
+                    // origins only.
+                    for (let hop = 0; !request.isNavigationRequest() && hop < 10; hop++) {
+                        const location = response.status() >= 300 && response.status() < 400 && response.headers()['location'];
+                        if (!location) break;
+                        const target = new URL(location, response.url()).href;
+                        if (!inBase(target)) {
+                            problems.push(`redirect left the checked origins: ${target} <- ${response.url()}`);
+                            return route.abort();
+                        }
+                        response = await route.fetch({ url: target, headers, maxRedirects: 0 });
+                    }
                     return route.fulfill({ response });
                 });
             }
