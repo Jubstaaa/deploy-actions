@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.0.3](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.2...v3.0.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** escape the header for curl's config in the wait step ([#78](https://github.com/Jubstaaa/deploy-actions/issues/78)) ([35c68e5](https://github.com/Jubstaaa/deploy-actions/commit/35c68e53be16180b4ac5e1cd1cb14554ece09414))
+
 ## [3.0.2](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.1...v3.0.2) (2026-12-04)
 
 
