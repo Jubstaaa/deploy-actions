@@ -12,9 +12,21 @@ inputs:
         description: Private key of the GitHub App, normally the APP_PRIVATE_KEY secret.
         required: true
     release-type:
-        description: The release-please release type, such as node or simple.
+        description: The release-please release type, such as node or simple. Ignored when config-file is set.
         required: false
         default: node
+    config-file:
+        description: >-
+            Path of a release-please manifest config, for settings the release type
+            alone cannot express (extra-files, several packages). Empty uses
+            release-please-config.json when the repository has one, and release-type
+            alone otherwise, so the synced workflow needs no per-repository input.
+        required: false
+        default: ''
+    manifest-file:
+        description: Path of the release-please manifest that holds the current versions; used with config-file.
+        required: false
+        default: .release-please-manifest.json
     major-tag:
         description: Move the major tag (v1, v2) onto each release, for an action people pin by it.
         required: false
@@ -39,10 +51,25 @@ runs:
               private-key: ${{ inputs.private-key }}
               permission-contents: write
               permission-pull-requests: write
+        - id: mode
+          shell: bash
+          env:
+              GH_TOKEN: ${{ steps.app.outputs.token }}
+              REPO: ${{ github.repository }}
+              SHA: ${{ github.sha }}
+              CONFIG_FILE: ${{ inputs.config-file }}
+          run: |
+              file=$CONFIG_FILE
+              if [ -z "$file" ] && gh api "repos/$REPO/contents/release-please-config.json?ref=$SHA" --silent 2>/dev/null; then
+                  file=release-please-config.json
+              fi
+              echo "config-file=$file" >> "$GITHUB_OUTPUT"
         - id: release
           uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
           with:
-              release-type: ${{ inputs.release-type }}
+              release-type: ${{ steps.mode.outputs.config-file == '' && inputs.release-type || '' }}
+              config-file: ${{ steps.mode.outputs.config-file }}
+              manifest-file: ${{ inputs.manifest-file }}
               token: ${{ steps.app.outputs.token }}
         - if: ${{ inputs.major-tag == 'true' && steps.release.outputs.release_created == 'true' }}
           shell: bash
