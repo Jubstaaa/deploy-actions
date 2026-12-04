@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.0.5](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.4...v3.0.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** keep the header on same-origin redirects of fetches ([#83](https://github.com/Jubstaaa/deploy-actions/issues/83)) ([6cf0c4a](https://github.com/Jubstaaa/deploy-actions/commit/6cf0c4a5f6a6b67711d253bc3041d14801c7698b))
+
 ## [3.0.4](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.3...v3.0.4) (2026-12-04)
 
 
