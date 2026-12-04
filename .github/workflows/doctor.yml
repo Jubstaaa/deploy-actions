@@ -4,15 +4,16 @@ on:
     workflow_call:
         inputs:
             config-version:
-                description: 'Version range of @jubstaa/config the alint ruleset comes from.'
+                description: 'Version of @jubstaa/config the alint ruleset comes from. Empty uses the pinned JUBSTAA_CONFIG_VERSION.'
                 type: string
-                default: latest
+                default: ''
 
 permissions:
     contents: read
 
 env:
     ALINT_VERSION: 0.23.0
+    JUBSTAA_CONFIG_VERSION: 3.14.0
 
 jobs:
     doctor:
@@ -42,6 +43,6 @@ jobs:
             - name: Fetch the ruleset
               env:
                   CONFIG_VERSION: ${{ inputs.config-version }}
-              run: npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
+              run: npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@${CONFIG_VERSION:-$JUBSTAA_CONFIG_VERSION}"
             - name: Repository checks
               run: alint check --untrusted -c "$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/alint.yml"

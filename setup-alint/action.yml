@@ -9,9 +9,9 @@ inputs:
         required: false
         default: 0.23.0
     config-version:
-        description: Version range of @jubstaa/config the ruleset comes from.
+        description: Version of @jubstaa/config the ruleset comes from.
         required: false
-        default: latest
+        default: 3.14.0
 outputs:
     config:
         description: Path of the alint ruleset to pass to `alint check -c`.
