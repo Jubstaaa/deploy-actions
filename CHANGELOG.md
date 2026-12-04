@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.5...v3.1.0) (2026-12-04)
+
+
+### Features
+
+* **image-scan:** one Trivy image scan for every repository that builds an image ([#85](https://github.com/Jubstaaa/deploy-actions/issues/85)) ([0f64f55](https://github.com/Jubstaaa/deploy-actions/commit/0f64f55236bf6d5446abcbe2b56601243415c7c9))
+
 ## [3.0.5](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.4...v3.0.5) (2026-12-04)
 
 
