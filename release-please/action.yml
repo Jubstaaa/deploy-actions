@@ -12,9 +12,20 @@ inputs:
         description: Private key of the GitHub App, normally the APP_PRIVATE_KEY secret.
         required: true
     release-type:
-        description: The release-please release type, such as node or simple.
+        description: The release-please release type, such as node or simple. Ignored when config-file is set.
         required: false
         default: node
+    config-file:
+        description: >-
+            Path of a release-please manifest config, such as release-please-config.json,
+            for settings the release type alone cannot express (extra-files, several
+            packages). Empty releases with release-type alone.
+        required: false
+        default: ''
+    manifest-file:
+        description: Path of the release-please manifest that holds the current versions; used with config-file.
+        required: false
+        default: .release-please-manifest.json
     major-tag:
         description: Move the major tag (v1, v2) onto each release, for an action people pin by it.
         required: false
@@ -42,7 +53,9 @@ runs:
         - id: release
           uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
           with:
-              release-type: ${{ inputs.release-type }}
+              release-type: ${{ inputs.config-file == '' && inputs.release-type || '' }}
+              config-file: ${{ inputs.config-file }}
+              manifest-file: ${{ inputs.manifest-file }}
               token: ${{ steps.app.outputs.token }}
         - if: ${{ inputs.major-tag == 'true' && steps.release.outputs.release_created == 'true' }}
           shell: bash
