@@ -13,6 +13,7 @@ permissions:
 
 env:
     ALINT_VERSION: 0.23.0
+    ALINT_SHA256: 34be2200f93d339db64b3f81aa2c9cb9abc0ea53ec57e2cc7c88ba7d80324142
     JUBSTAA_CONFIG_VERSION: 3.14.0
 
 jobs:
@@ -20,23 +21,12 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
-            - name: Restore alint (only main saves it, so a pull request cannot poison it)
-              id: alint-cache
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ~/.cargo/bin/alint
-                  key: alint-${{ env.ALINT_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-            - name: Build alint from crates.io
-              if: steps.alint-cache.outputs.cache-hit != 'true'
-              run: cargo install alint --version "$ALINT_VERSION" --locked
-            - name: Save alint
-              if: steps.alint-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              with:
-                  path: ~/.cargo/bin/alint
-                  key: alint-${{ env.ALINT_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-            - name: Install alint
-              run: sudo install -m 0755 "$HOME/.cargo/bin/alint" /usr/local/bin/alint
+            - name: Install alint (the author's prebuilt npm binary, checked against a pinned SHA-256)
+              run: |
+                  curl -fsSL -o "$RUNNER_TEMP/alint.tgz" "https://registry.npmjs.org/@asamarts/alint-linux-x64/-/alint-linux-x64-${ALINT_VERSION}.tgz"
+                  echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tgz" | sha256sum -c -
+                  tar -xzf "$RUNNER_TEMP/alint.tgz" -C "$RUNNER_TEMP" package/bin/alint
+                  sudo install -m 0755 "$RUNNER_TEMP/package/bin/alint" /usr/local/bin/alint
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false

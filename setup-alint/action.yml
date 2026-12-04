@@ -1,13 +1,17 @@
 name: Set up alint
 description: >-
-    Builds the pinned alint version from crates.io (its GitHub releases are gone),
-    cached per version, and fetches the @jubstaa/config alint ruleset. The version
-    lives here only, so a bump is one edit.
+    Installs the pinned alint version from the author's prebuilt npm binary,
+    checked against a pinned SHA-256, and fetches the @jubstaa/config alint
+    ruleset. Version and checksum live here only, so a bump is one edit.
 inputs:
     version:
-        description: alint version on crates.io.
+        description: alint version.
         required: false
         default: 0.23.0
+    sha256:
+        description: SHA-256 of the @asamarts/alint-linux-x64 npm tarball of that version.
+        required: false
+        default: 34be2200f93d339db64b3f81aa2c9cb9abc0ea53ec57e2cc7c88ba7d80324142
     config-version:
         description: Version of @jubstaa/config the ruleset comes from.
         required: false
@@ -19,27 +23,16 @@ outputs:
 runs:
     using: composite
     steps:
-        - name: Restore alint (only main saves it, so a pull request cannot poison it)
-          id: alint-cache
-          uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-          with:
-              path: ~/.cargo/bin/alint
-              key: alint-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
-        - name: Build alint from crates.io
-          if: steps.alint-cache.outputs.cache-hit != 'true'
+        - name: Install alint (the author's prebuilt npm binary, checked against a pinned SHA-256)
           shell: bash
           env:
               ALINT_VERSION: ${{ inputs.version }}
-          run: cargo install alint --version "$ALINT_VERSION" --locked
-        - name: Save alint
-          if: steps.alint-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-          uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-          with:
-              path: ~/.cargo/bin/alint
-              key: alint-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
-        - name: Install alint
-          shell: bash
-          run: sudo install -m 0755 "$HOME/.cargo/bin/alint" /usr/local/bin/alint
+              ALINT_SHA256: ${{ inputs.sha256 }}
+          run: |
+              curl -fsSL -o "$RUNNER_TEMP/alint.tgz" "https://registry.npmjs.org/@asamarts/alint-linux-x64/-/alint-linux-x64-${ALINT_VERSION}.tgz"
+              echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tgz" | sha256sum -c -
+              tar -xzf "$RUNNER_TEMP/alint.tgz" -C "$RUNNER_TEMP" package/bin/alint
+              sudo install -m 0755 "$RUNNER_TEMP/package/bin/alint" /usr/local/bin/alint
         - id: ruleset
           name: Fetch the ruleset
           shell: bash

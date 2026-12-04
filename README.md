@@ -102,7 +102,7 @@ The job has `contents: read` only, checks out without persisting credentials, an
 
 ### `setup-alint`
 
-Builds the pinned alint version from crates.io (the project's GitHub releases are gone; crates.io keeps the source and cargo checks it against the registry), caches the binary per version, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version` and `config-version` are inputs with the current pin as default, so a bump is one edit.
+Installs the pinned alint version from the author's prebuilt binary on npm (`@asamarts/alint-linux-x64`, published with SLSA provenance), checked against a pinned SHA-256, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit.
 
 ```yaml
 - id: alint
@@ -149,7 +149,7 @@ Only the repository checks of the gate, for a project that has its own CI and wa
 jobs: { doctor: { uses: Jubstaaa/deploy-actions/.github/workflows/doctor.yml@<sha> } }
 ```
 
-The status check it reports is **`doctor / doctor`**. It runs [alint](https://alint.org) with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML). alint is built from crates.io at a pinned version, and the ruleset is installed outside the repository, because `npx` inside a repository that has `overrides` fails with `EOVERRIDE`. alint runs with `--untrusted`, so the repository cannot make it run anything. `config-version` picks the version of `@jubstaa/config`; empty uses the pinned version, which Renovate bumps with a pull request, so a new rule never turns every repository red at once.
+The status check it reports is **`doctor / doctor`**. It runs [alint](https://alint.org) with the ruleset of [`@jubstaa/config`](https://github.com/Jubstaaa/configs) (`LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML). alint is the author's prebuilt npm binary at a pinned version and SHA-256, and the ruleset is installed outside the repository, because `npx` inside a repository that has `overrides` fails with `EOVERRIDE`. alint runs with `--untrusted`, so the repository cannot make it run anything. `config-version` picks the version of `@jubstaa/config`; empty uses the pinned version, which Renovate bumps with a pull request, so a new rule never turns every repository red at once.
 
 ### `pr-title` (reusable workflow)
 
