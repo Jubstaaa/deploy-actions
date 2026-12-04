@@ -17,9 +17,10 @@ inputs:
         default: node
     config-file:
         description: >-
-            Path of a release-please manifest config, such as release-please-config.json,
-            for settings the release type alone cannot express (extra-files, several
-            packages). Empty releases with release-type alone.
+            Path of a release-please manifest config, for settings the release type
+            alone cannot express (extra-files, several packages). Empty uses
+            release-please-config.json when the repository has one, and release-type
+            alone otherwise, so the synced workflow needs no per-repository input.
         required: false
         default: ''
     manifest-file:
@@ -50,11 +51,24 @@ runs:
               private-key: ${{ inputs.private-key }}
               permission-contents: write
               permission-pull-requests: write
+        - id: mode
+          shell: bash
+          env:
+              GH_TOKEN: ${{ steps.app.outputs.token }}
+              REPO: ${{ github.repository }}
+              SHA: ${{ github.sha }}
+              CONFIG_FILE: ${{ inputs.config-file }}
+          run: |
+              file=$CONFIG_FILE
+              if [ -z "$file" ] && gh api "repos/$REPO/contents/release-please-config.json?ref=$SHA" --silent 2>/dev/null; then
+                  file=release-please-config.json
+              fi
+              echo "config-file=$file" >> "$GITHUB_OUTPUT"
         - id: release
           uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
           with:
-              release-type: ${{ inputs.config-file == '' && inputs.release-type || '' }}
-              config-file: ${{ inputs.config-file }}
+              release-type: ${{ steps.mode.outputs.config-file == '' && inputs.release-type || '' }}
+              config-file: ${{ steps.mode.outputs.config-file }}
               manifest-file: ${{ inputs.manifest-file }}
               token: ${{ steps.app.outputs.token }}
         - if: ${{ inputs.major-tag == 'true' && steps.release.outputs.release_created == 'true' }}
