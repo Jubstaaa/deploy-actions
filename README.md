@@ -92,7 +92,7 @@ The job has `contents: read` only, checks out without persisting credentials, an
 
 ### `setup-alint`
 
-Installs the pinned alint release (SHA-256 checked) and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit.
+Builds the pinned alint version from crates.io (the project's GitHub releases are gone; crates.io keeps the source and cargo checks it against the registry), caches the binary per version, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version` and `config-version` are inputs with the current pin as default, so a bump is one edit.
 
 ```yaml
 - id: alint
