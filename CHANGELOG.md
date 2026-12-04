@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.0.2](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.1...v3.0.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **quality-gate:** allow 30 minutes for the gate ([#76](https://github.com/Jubstaaa/deploy-actions/issues/76)) ([a123457](https://github.com/Jubstaaa/deploy-actions/commit/a123457a161d5ccad7485249290706a0651a9e14))
+
 ## [3.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.0...v3.0.1) (2026-12-04)
 
 
