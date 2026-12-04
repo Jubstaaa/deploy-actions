@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.1.2](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.1...v3.1.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **release-please:** fail when the config lookup errors instead of releasing without it ([#93](https://github.com/Jubstaaa/deploy-actions/issues/93)) ([ac264c1](https://github.com/Jubstaaa/deploy-actions/commit/ac264c1e954ac733db2fc0b11a595e373c91f9f7))
+
 ## [3.1.1](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.0...v3.1.1) (2026-12-04)
 
 
