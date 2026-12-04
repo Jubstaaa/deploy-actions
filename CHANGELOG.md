@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.0...v3.0.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **alint:** build alint from crates.io, cached per version ([#73](https://github.com/Jubstaaa/deploy-actions/issues/73)) ([1ec07c5](https://github.com/Jubstaaa/deploy-actions/commit/1ec07c503be801978811039b71f1bceb5a534671))
+
 ## [3.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v2.11.1...v3.0.0) (2026-12-03)
 
 
