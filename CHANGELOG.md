@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.1.1](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.0...v3.1.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* stop installing the shared lint rules at latest ([#88](https://github.com/Jubstaaa/deploy-actions/issues/88)) ([d1e310d](https://github.com/Jubstaaa/deploy-actions/commit/d1e310d2c022b3f4f354ab8ea0f6fa49e24f9808))
+
 ## [3.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.5...v3.1.0) (2026-12-04)
 
 
