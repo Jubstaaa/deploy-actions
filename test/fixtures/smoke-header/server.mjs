@@ -39,6 +39,18 @@ createServer((request, response) => {
         return;
     }
     const allowed = request.headers['x-smoke-token'] === process.env.EXPECTED_TOKEN;
+    // A page whose fetch is redirected on the same origin: the redirected request
+    // must still carry the header, or it answers 403 like a missing one.
+    if (request.url === '/fetch-redirect' && allowed) {
+        response.writeHead(200, { 'content-type': 'text/html' });
+        response.end(page.replace('</main>', "</main><script>fetch('/moved').then((r) => { if (!r.ok) console.error('fetch ' + r.status); });</script>"));
+        return;
+    }
+    if (request.url === '/moved' && allowed) {
+        response.writeHead(307, { location: '/moved-here' });
+        response.end();
+        return;
+    }
     if (request.url === '/redirect' && allowed) {
         response.writeHead(302, { location: 'http://127.0.0.1:8788/landing' });
         response.end();
