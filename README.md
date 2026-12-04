@@ -360,7 +360,10 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
   GitHub App rather than `GITHUB_TOKEN`: one opened with the built-in token
   starts no workflows, so its required checks would never report and the release
   would sit blocked behind the branch ruleset. The App's token lasts an hour,
-  where a personal access token would live for ever.
+  where a personal access token would live for ever. release-please runs as the
+  last job of CI on `main`, after `check`, so a red main cannot publish a
+  release (it did on 11-30, four times). Every job, the composite tests included,
+  is in `check` through `re-actors/alls-green`.
 - **`quality-gate`, concurrency.** The gate uses its own group rather than the
   caller's: a called workflow that shares its caller's group waits on, or
   cancels, its own caller.
