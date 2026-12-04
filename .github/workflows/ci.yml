@@ -121,7 +121,7 @@ jobs:
                   EXPECTED_TOKEN: fixture-token
               run: |
                   node test/fixtures/smoke-header/server.mjs &
-                  curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
+                  curl -fsS -o /dev/null -H "x-smoke-token: $EXPECTED_TOKEN" --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
             - name: The Cloudflare inline script is ignored only when asked
               working-directory: playwright-smoke
               env:
@@ -161,7 +161,7 @@ jobs:
                   EXPECTED_TOKEN: fixture-token
               run: |
                   node test/fixtures/smoke-header/server.mjs &
-                  curl -fsS -o /dev/null -H 'x-smoke-token: fixture-token' --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
+                  curl -fsS -o /dev/null -H "x-smoke-token: $EXPECTED_TOKEN" --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
             - name: A declared status excuses its console lines only
               working-directory: playwright-smoke
               run: |
