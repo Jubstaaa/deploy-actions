@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.0.4](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.3...v3.0.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **quality-gate:** make gitleaks scan the pull request's commits ([#80](https://github.com/Jubstaaa/deploy-actions/issues/80)) ([dfececa](https://github.com/Jubstaaa/deploy-actions/commit/dfececae77aed93b50422174a1dbdf26e7cbd397))
+
 ## [3.0.3](https://github.com/Jubstaaa/deploy-actions/compare/v3.0.2...v3.0.3) (2026-12-04)
 
 
