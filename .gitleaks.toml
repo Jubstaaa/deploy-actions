@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The playwright-smoke tests send a fixed placeholder header to a local fixture server."
+regexes = ['''fixture-token''']
