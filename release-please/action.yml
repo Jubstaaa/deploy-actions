@@ -60,8 +60,13 @@ runs:
               CONFIG_FILE: ${{ inputs.config-file }}
           run: |
               file=$CONFIG_FILE
-              if [ -z "$file" ] && gh api "repos/$REPO/contents/release-please-config.json?ref=$SHA" --silent 2>/dev/null; then
-                  file=release-please-config.json
+              if [ -z "$file" ]; then
+                  if answer=$(gh api "repos/$REPO/contents/release-please-config.json?ref=$SHA" --silent 2>&1); then
+                      file=release-please-config.json
+                  elif ! grep -q 'HTTP 404' <<<"$answer"; then
+                      echo "::error::could not check for release-please-config.json: $answer"
+                      exit 1
+                  fi
               fi
               echo "config-file=$file" >> "$GITHUB_OUTPUT"
         - id: release
