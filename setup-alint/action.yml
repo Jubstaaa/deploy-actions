@@ -19,20 +19,27 @@ outputs:
 runs:
     using: composite
     steps:
-        - name: Restore alint
+        - name: Restore alint (only main saves it, so a pull request cannot poison it)
           id: alint-cache
-          uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
           with:
               path: ~/.cargo/bin/alint
               key: alint-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
-        - name: Install alint from crates.io
+        - name: Build alint from crates.io
+          if: steps.alint-cache.outputs.cache-hit != 'true'
           shell: bash
           env:
               ALINT_VERSION: ${{ inputs.version }}
-              CACHE_HIT: ${{ steps.alint-cache.outputs.cache-hit }}
-          run: |
-              [[ "$CACHE_HIT" == true ]] || cargo install alint --version "$ALINT_VERSION" --locked
-              sudo install -m 0755 "$HOME/.cargo/bin/alint" /usr/local/bin/alint
+          run: cargo install alint --version "$ALINT_VERSION" --locked
+        - name: Save alint
+          if: steps.alint-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+          uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          with:
+              path: ~/.cargo/bin/alint
+              key: alint-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
+        - name: Install alint
+          shell: bash
+          run: sudo install -m 0755 "$HOME/.cargo/bin/alint" /usr/local/bin/alint
         - id: ruleset
           name: Fetch the ruleset
           shell: bash
