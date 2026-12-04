@@ -3,5 +3,21 @@
     "extends": ["github>Jubstaaa/configs"],
     "github-actions": {
         "managerFilePatterns": ["/^sync\\/workflows\\/.+\\.ya?ml$/"]
-    }
+    },
+    "customManagers": [
+        {
+            "customType": "regex",
+            "description": "The pinned @jubstaa/config version of the gate, doctor and setup-alint.",
+            "managerFilePatterns": [
+                "/^\\.github/workflows/(quality-gate|doctor)\\.yml$/",
+                "/^setup-alint/action\\.yml$/"
+            ],
+            "matchStrings": [
+                "JUBSTAA_CONFIG_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)",
+                "config-version:\\n(?:[^\\n]*\\n){2}\\s+default: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+            ],
+            "datasourceTemplate": "npm",
+            "depNameTemplate": "@jubstaa/config"
+        }
+    ]
 }

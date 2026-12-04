@@ -83,9 +83,9 @@ on:
                 type: boolean
                 default: true
             config-version:
-                description: 'Version range of @jubstaa/config the alint ruleset comes from.'
+                description: 'Version of @jubstaa/config the alint and hadolint rules come from. Empty uses the copy the repository installed (its lockfile version), or the pinned JUBSTAA_CONFIG_VERSION when it has none.'
                 type: string
-                default: latest
+                default: ''
             scripts:
                 description: >-
                     Extra package.json scripts to run after the standard ones,
@@ -107,6 +107,7 @@ permissions:
 
 env:
     ALINT_VERSION: 0.23.0
+    JUBSTAA_CONFIG_VERSION: 3.14.0
     ZIZMOR_VERSION: v1.33.1
     HADOLINT_VERSION: v2.15.1
     HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
@@ -219,17 +220,36 @@ jobs:
 
 
             - name: Install the shared config
+              id: ruleset
               if: inputs.doctor || inputs.hadolint
               working-directory: .
               env:
                   CONFIG_VERSION: ${{ inputs.config-version }}
-              run: npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
+                  WORKING_DIRECTORY: ${{ inputs.working-directory }}
+              run: |
+                  own=""
+                  for dir in "$WORKING_DIRECTORY" .; do
+                      if [ -f "$dir/node_modules/@jubstaa/config/alint.yml" ]; then
+                          own=$(cd "$dir/node_modules/@jubstaa/config" && pwd)
+                          break
+                      fi
+                  done
+                  if [ -z "$CONFIG_VERSION" ] && [ -n "$own" ]; then
+                      dir=$own
+                  else
+                      npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@${CONFIG_VERSION:-$JUBSTAA_CONFIG_VERSION}"
+                      dir=$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config
+                  fi
+                  echo "Rules from @jubstaa/config $(jq -r .version "$dir/package.json")"
+                  echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
             - name: Repository checks
               if: inputs.doctor
               working-directory: .
+              env:
+                  RULESET: ${{ steps.ruleset.outputs.dir }}
               run: |
-                  alint check --untrusted -c "$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/alint.yml"
+                  alint check --untrusted -c "$RULESET/alint.yml"
 
             - name: actionlint
               if: inputs.actionlint
@@ -249,6 +269,8 @@ jobs:
             - name: hadolint
               if: inputs.hadolint
               working-directory: .
+              env:
+                  RULESET: ${{ steps.ruleset.outputs.dir }}
               run: |
                   git ls-files -z -- '*Dockerfile*' ':(exclude)*.dockerignore' > "$RUNNER_TEMP/dockerfiles"
                   if [ ! -s "$RUNNER_TEMP/dockerfiles" ]; then
@@ -259,7 +281,7 @@ jobs:
                   echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint" | sha256sum -c -
                   chmod +x "$RUNNER_TEMP/hadolint"
                   config=.hadolint.yaml
-                  [ -f "$config" ] || config="$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/hadolint.yaml"
+                  [ -f "$config" ] || config="$RULESET/hadolint.yaml"
                   [ -f "$config" ] || { echo "::error::no .hadolint.yaml in the repository and none in @jubstaa/config"; exit 1; }
                   xargs -0 "$RUNNER_TEMP/hadolint" --config "$config" --failure-threshold warning < "$RUNNER_TEMP/dockerfiles"
 
