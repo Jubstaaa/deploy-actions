@@ -13,7 +13,7 @@ permissions:
 
 jobs:
     rollback:
-        uses: Jubstaaa/deploy-actions/.github/workflows/cloudflare-rollback.yml@0fae65b8b056efbf112ca8ea3d22b2a7bf4099f8 # v3.1.2
+        uses: Jubstaaa/deploy-actions/.github/workflows/cloudflare-rollback.yml@cdab42599d456e573bb647730845118f3fdc415f # v3.3.0
         with:
             version: ${{ inputs.version }}
         secrets:
