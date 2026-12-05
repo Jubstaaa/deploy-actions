@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.1.4](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.3...v3.1.4) (2026-12-05)
+
+
+### Performance Improvements
+
+* Turbo cache in the quality gate and a parallel Lighthouse workflow ([#98](https://github.com/Jubstaaa/deploy-actions/issues/98)) ([cd7ebc5](https://github.com/Jubstaaa/deploy-actions/commit/cd7ebc5c6c421ced600aa633545838adf876fd62))
+
 ## [3.1.3](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.2...v3.1.3) (2026-12-04)
 
 
