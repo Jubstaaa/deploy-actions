@@ -14,6 +14,17 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.3.0...v4.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* maintained actions for PR titles and Cloudflare uploads; one alint and runtime setup ([#106](https://github.com/Jubstaaa/deploy-actions/issues/106))
+
+### Features
+
+* maintained actions for PR titles and Cloudflare uploads; one alint and runtime setup ([#106](https://github.com/Jubstaaa/deploy-actions/issues/106)) ([24158ab](https://github.com/Jubstaaa/deploy-actions/commit/24158aba3fce12e6545f98e4301c5e996f4372ec))
+
 ## [3.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.2.0...v3.3.0) (2026-12-05)
 
 
