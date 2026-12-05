@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Points the major tag (v1) at the release commit through the API, creating it the
-# first time. Reads GH_TOKEN, REPO, MAJOR and SHA.
 set -euo pipefail
 
 : "${GH_TOKEN:?}" "${REPO:?}" "${MAJOR:?}" "${SHA:?}"

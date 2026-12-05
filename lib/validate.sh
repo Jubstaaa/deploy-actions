@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Input validation shared by the actions; sourced on the runner, never sent to a host.
 
 fail() {
     echo "::error::$*"
