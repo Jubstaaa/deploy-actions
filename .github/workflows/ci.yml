@@ -52,6 +52,15 @@ jobs:
             env: |
                 GATE_ENV_PROBE=passed
 
+    lighthouse:
+        uses: ./.github/workflows/lighthouse.yml
+        with:
+            working-directory: test/fixtures/lighthouse/site
+            app-directory: test/fixtures/lighthouse/site
+            output-path: test/fixtures/lighthouse/site/out
+            env: |
+                LIGHTHOUSE_ENV_PROBE=passed
+
     playwright-smoke:
         uses: ./.github/workflows/playwright-smoke.yml
         with:
@@ -280,7 +289,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, quality-gate, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, setup-alint, setup-runtime, sourcemaps]
+        needs: [lint, test, quality-gate, lighthouse, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, setup-alint, setup-runtime, sourcemaps]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:

@@ -1,0 +1,150 @@
+name: Lighthouse
+
+on:
+    workflow_call:
+        inputs:
+            runtime:
+                description: 'bun (bun install --frozen-lockfile, bun run) or node (npm ci, npm run).'
+                type: string
+                default: bun
+            node-version-file:
+                description: 'File setup-node reads the Node version from, relative to the repository root. Defaults to <working-directory>/package.json for runtime node; with runtime bun, Node is installed only when this is set.'
+                type: string
+                default: ''
+            working-directory:
+                description: 'Directory holding package.json and the lockfile; the build script runs here.'
+                type: string
+                default: .
+            app-directory:
+                description: 'Directory holding the Lighthouse CI config and the script that runs it, relative to the repository root.'
+                type: string
+                default: .
+            config:
+                description: 'Lighthouse CI config in app-directory. Its ci.collect.url list sets the pages, one parallel job each; its assertions decide pass or fail.'
+                type: string
+                default: lighthouserc.json
+            build-script:
+                description: 'Script in working-directory that builds the site.'
+                type: string
+                default: build
+            output-path:
+                description: 'Built site, relative to the repository root, handed from the build job to every page job (e.g. out or apps/web/out).'
+                type: string
+                required: true
+            script:
+                description: 'Script in app-directory that runs lhci autorun (it starts the server named in the config). Each page job appends --collect.url=<page>.'
+                type: string
+                default: lighthouse
+            env:
+                description: >-
+                    Extra environment for the build, as KEY=value lines.
+                    Workflow inputs are recorded in the run log, so these are
+                    placeholders and flags, never secrets.
+                type: string
+                default: ''
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        outputs:
+            urls: ${{ steps.urls.outputs.urls }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - id: runtime
+              uses: ./.deploy-actions/setup-runtime
+              with:
+                  runtime: ${{ inputs.runtime }}
+                  node-version-file: ${{ inputs.node-version-file }}
+                  working-directory: ${{ inputs.working-directory }}
+            - name: Pages
+              id: urls
+              env:
+                  CONFIG: ${{ inputs.app-directory }}/${{ inputs.config }}
+              run: |
+                  urls=$(jq -c '.ci.collect.url // []' "$CONFIG")
+                  [ "$(jq length <<< "$urls")" -gt 0 ] || { echo "::error::$CONFIG has no ci.collect.url list"; exit 1; }
+                  echo "urls=$urls" >> "$GITHUB_OUTPUT"
+            - name: Build
+              working-directory: ${{ inputs.working-directory }}
+              env:
+                  EXTRA_ENV: ${{ inputs.env }}
+                  RUN: ${{ steps.runtime.outputs.run }}
+                  BUILD_SCRIPT: ${{ inputs.build-script }}
+              run: |
+                  while IFS= read -r line; do
+                      [ -n "$line" ] || continue
+                      case "$line" in
+                          [A-Za-z_]*=*) export "${line?}" ;;
+                          *) echo "::error::env must be KEY=value lines, got '$line'"; exit 1 ;;
+                      esac
+                  done <<< "$EXTRA_ENV"
+                  $RUN "$BUILD_SCRIPT"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: lighthouse-site
+                  path: ${{ inputs.output-path }}
+                  include-hidden-files: true
+                  if-no-files-found: error
+                  retention-days: 1
+
+    page:
+        needs: build
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                url: ${{ fromJSON(needs.build.outputs.urls) }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - id: runtime
+              uses: ./.deploy-actions/setup-runtime
+              with:
+                  runtime: ${{ inputs.runtime }}
+                  node-version-file: ${{ inputs.node-version-file }}
+                  working-directory: ${{ inputs.working-directory }}
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: lighthouse-site
+                  path: ${{ inputs.output-path }}
+            - name: Lighthouse CI
+              working-directory: ${{ inputs.app-directory }}
+              env:
+                  RUN: ${{ steps.runtime.outputs.run }}
+                  RUNTIME: ${{ inputs.runtime }}
+                  SCRIPT: ${{ inputs.script }}
+                  URL: ${{ matrix.url }}
+              run: |
+                  if [ "$RUNTIME" = node ]; then
+                      $RUN "$SCRIPT" -- "--collect.url=$URL"
+                  else
+                      $RUN "$SCRIPT" "--collect.url=$URL"
+                  fi
+            - if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: lighthouse-report-${{ strategy.job-index }}
+                  path: ${{ inputs.app-directory }}/.lighthouseci
+                  include-hidden-files: true
+                  if-no-files-found: ignore
+                  retention-days: 7

@@ -94,11 +94,29 @@ Each step runs the project's own `package.json` script, so the tool's version an
 | `trivy-skip-dirs` | installed and built output | comma-separated globs Trivy skips |
 | `doctor` | `true` | run alint over the repository: `LICENSE`, the README standard, `package.json` fields, canonical script names, and no prose comments in YAML |
 | `config-version` | `''` | version of `@jubstaa/config` the alint and hadolint rules come from; empty uses the copy the repository installed (its lockfile version, so Renovate's bump PR is where a new rule shows up), or the pinned version when the repository has none |
+| `turbo-cache` | `true` | keep the Turbo local cache (`.turbo/cache` in the working directory) between runs with `actions/cache`, so a task whose inputs did not change is replayed rather than run again; only when the working directory has a `turbo.json`. Entries untouched for seven days are pruned before the save, so the cache does not grow without bound |
 | `gitleaks` | `false` | scan the git history for committed secrets; also deepens the checkout, since it reads commits rather than the working tree |
 | `scripts` | `''` | extra `package.json` script names, one per line, run after the standard ones — for checks only this project has |
 | `env` | `''` | extra environment for the script steps, as `KEY=value` lines; placeholders and flags only, never secrets (workflow inputs are recorded in the run log) |
 
 The job has `contents: read` only, checks out without persisting credentials, and uses its own concurrency group (cancelled on a newer push to the same pull request). Turning a step off is for a step that has nothing to check, never for a failing one: fix it or commit a baseline.
+
+### `lighthouse` (reusable workflow)
+
+Lighthouse CI for a public site, one parallel job per page:
+
+```yaml
+jobs:
+    lighthouse:
+        uses: Jubstaaa/deploy-actions/.github/workflows/lighthouse.yml@<sha>
+        with:
+            app-directory: apps/web
+            output-path: apps/web/out
+            env: |
+                SITE_URL=http://localhost:3000
+```
+
+A `build` job installs, runs the `build-script` (default `build`) in `working-directory` and hands `output-path` to the page jobs as an artifact, so the site is built once. A `page` job per entry of `ci.collect.url` in the `config` (default `lighthouserc.json` in `app-directory`) installs, restores the build and runs the `script` (default `lighthouse`, which runs `lhci autorun`) with `--collect.url=<page>`. Everything else stays in the project's config: the server it starts, the number of runs and the assertions that fail the job. Pages are measured side by side, so adding one does not make the run longer. Each page's reports are uploaded as `lighthouse-report-<n>` (7 days), also when it failed. `runtime`, `node-version-file` and `env` work as in the gate. The jobs have `contents: read` only.
 
 ### `setup-alint`
 
@@ -402,7 +420,7 @@ The `deploy-actions` pins inside `sync/workflows/` are the one place to bump: Re
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, and runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`, and runs `lighthouse` against the two-page static site in `test/fixtures/lighthouse/site`.
 
 ## License
 
