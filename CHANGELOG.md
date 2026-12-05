@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.2.0...v3.3.0) (2026-12-05)
+
+
+### Features
+
+* **lighthouse:** audit a deployed site with an empty build-script ([#103](https://github.com/Jubstaaa/deploy-actions/issues/103)) ([f645726](https://github.com/Jubstaaa/deploy-actions/commit/f645726ab53819dba8039b757a8e003989c8be82))
+
 ## [3.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.4...v3.2.0) (2026-12-05)
 
 
