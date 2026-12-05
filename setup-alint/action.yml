@@ -16,6 +16,10 @@ inputs:
         description: Version of @jubstaa/config the ruleset comes from.
         required: false
         default: 3.14.0
+    install-only:
+        description: Install the binary only and leave the ruleset to the caller.
+        required: false
+        default: 'false'
 outputs:
     config:
         description: Path of the alint ruleset to pass to `alint check -c`.
@@ -34,6 +38,7 @@ runs:
               tar -xzf "$RUNNER_TEMP/alint.tgz" -C "$RUNNER_TEMP" package/bin/alint
               sudo install -m 0755 "$RUNNER_TEMP/package/bin/alint" /usr/local/bin/alint
         - id: ruleset
+          if: inputs.install-only != 'true'
           name: Fetch the ruleset
           shell: bash
           env:
