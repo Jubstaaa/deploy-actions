@@ -116,7 +116,7 @@ jobs:
                 SITE_URL=http://localhost:3000
 ```
 
-The build runs through the `run-script` action.
+The build runs through the `run-script` action. With `build-script: ''` nothing is built: the config's URLs point at a deployed site, for a scheduled audit of production where a pull request cannot reproduce the content (a CMS or an API behind the pages).
 
 A `pages` job reads the `ci.collect.url` list of the `config` (default `lighthouserc.json` in `app-directory`). With `output-path` set, it also installs, runs the `build-script` (default `build`) in `working-directory` and hands `output-path` to the page jobs as an artifact, so the site is built once: right for a static export. With `output-path` empty, every page job builds the site itself: right for a server build such as Next.js `.next` (large, with its cache, and often with generated files elsewhere such as `public/`); the jobs run side by side, so the run takes no longer. A `page` job per URL installs, restores or builds the site and runs the `script` (default `lighthouse`, which runs `lhci autorun`) with `--collect.url=<page>`. Everything else stays in the project's config: the server it starts, the number of runs and the assertions that fail the job. Pages are measured side by side, so adding one does not make the run longer. Each page's reports are uploaded as `lighthouse-report-<n>` (7 days), also when it failed. `runtime`, `node-version-file` and `env` work as in the gate. The jobs have `contents: read` only.
 
@@ -435,7 +435,7 @@ The `deploy-actions` pins inside `sync/workflows/` are the one place to bump: Re
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`, and runs `lighthouse` against the two-page static site in `test/fixtures/lighthouse/site`, once built once and handed over, once built in every page job.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh` CLIs, real `sqlite3` and a temporary sites root (Linux: the scripts use GNU coreutils). CI runs both on every pull request, runs `quality-gate` against the minimal bun and npm projects in `test/fixtures/quality-gate/`, and runs `lighthouse` against the two-page static site in `test/fixtures/lighthouse/site`, once built once and handed over, once built in every page job, and once against a deployed page (`example.com`) with no build.
 
 ## License
 
