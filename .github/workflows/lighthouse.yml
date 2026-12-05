@@ -24,7 +24,7 @@ on:
                 type: string
                 default: lighthouserc.json
             build-script:
-                description: 'Script in working-directory that builds the site.'
+                description: 'Script in working-directory that builds the site. Empty builds nothing: for a config whose URLs point at a deployed site, such as a scheduled audit of production.'
                 type: string
                 default: build
             output-path:
@@ -122,7 +122,7 @@ jobs:
               with:
                   name: lighthouse-site
                   path: ${{ inputs.output-path }}
-            - if: inputs.output-path == ''
+            - if: inputs.output-path == '' && inputs.build-script != ''
               uses: ./.deploy-actions/run-script
               with:
                   run: ${{ steps.runtime.outputs.run }}
