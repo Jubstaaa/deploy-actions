@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [3.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.4...v3.2.0) (2026-12-05)
+
+
+### Features
+
+* **lighthouse:** build in every page job when no output-path is given ([#101](https://github.com/Jubstaaa/deploy-actions/issues/101)) ([044e593](https://github.com/Jubstaaa/deploy-actions/commit/044e593a109a0ac287d37e41aecd436e743c0e6b))
+
 ## [3.1.4](https://github.com/Jubstaaa/deploy-actions/compare/v3.1.3...v3.1.4) (2026-12-05)
 
 
