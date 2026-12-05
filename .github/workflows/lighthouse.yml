@@ -28,9 +28,9 @@ on:
                 type: string
                 default: build
             output-path:
-                description: 'Built site, relative to the repository root, handed from the build job to every page job (e.g. out or apps/web/out).'
+                description: 'Built site, relative to the repository root (e.g. out or apps/web/out). When set, the site is built once and handed to every page job as an artifact; when empty, every page job builds it itself, for a server build too large or scattered to hand over (.next plus generated public files).'
                 type: string
-                required: true
+                default: ''
             script:
                 description: 'Script in app-directory that runs lhci autorun (it starts the server named in the config). Each page job appends --collect.url=<page>.'
                 type: string
@@ -47,7 +47,7 @@ permissions:
     contents: read
 
 jobs:
-    build:
+    pages:
         runs-on: ubuntu-latest
         timeout-minutes: 15
         outputs:
@@ -68,6 +68,7 @@ jobs:
                   runtime: ${{ inputs.runtime }}
                   node-version-file: ${{ inputs.node-version-file }}
                   working-directory: ${{ inputs.working-directory }}
+                  install: ${{ inputs.output-path != '' }}
             - name: Pages
               id: urls
               env:
@@ -76,22 +77,15 @@ jobs:
                   urls=$(jq -c '.ci.collect.url // []' "$CONFIG")
                   [ "$(jq length <<< "$urls")" -gt 0 ] || { echo "::error::$CONFIG has no ci.collect.url list"; exit 1; }
                   echo "urls=$urls" >> "$GITHUB_OUTPUT"
-            - name: Build
-              working-directory: ${{ inputs.working-directory }}
-              env:
-                  EXTRA_ENV: ${{ inputs.env }}
-                  RUN: ${{ steps.runtime.outputs.run }}
-                  BUILD_SCRIPT: ${{ inputs.build-script }}
-              run: |
-                  while IFS= read -r line; do
-                      [ -n "$line" ] || continue
-                      case "$line" in
-                          [A-Za-z_]*=*) export "${line?}" ;;
-                          *) echo "::error::env must be KEY=value lines, got '$line'"; exit 1 ;;
-                      esac
-                  done <<< "$EXTRA_ENV"
-                  $RUN "$BUILD_SCRIPT"
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+            - if: inputs.output-path != ''
+              uses: ./.deploy-actions/run-script
+              with:
+                  run: ${{ steps.runtime.outputs.run }}
+                  script: ${{ inputs.build-script }}
+                  working-directory: ${{ inputs.working-directory }}
+                  env: ${{ inputs.env }}
+            - if: inputs.output-path != ''
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: lighthouse-site
                   path: ${{ inputs.output-path }}
@@ -100,13 +94,13 @@ jobs:
                   retention-days: 1
 
     page:
-        needs: build
+        needs: pages
         runs-on: ubuntu-latest
         timeout-minutes: 15
         strategy:
             fail-fast: false
             matrix:
-                url: ${{ fromJSON(needs.build.outputs.urls) }}
+                url: ${{ fromJSON(needs.pages.outputs.urls) }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -123,10 +117,18 @@ jobs:
                   runtime: ${{ inputs.runtime }}
                   node-version-file: ${{ inputs.node-version-file }}
                   working-directory: ${{ inputs.working-directory }}
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+            - if: inputs.output-path != ''
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: lighthouse-site
                   path: ${{ inputs.output-path }}
+            - if: inputs.output-path == ''
+              uses: ./.deploy-actions/run-script
+              with:
+                  run: ${{ steps.runtime.outputs.run }}
+                  script: ${{ inputs.build-script }}
+                  working-directory: ${{ inputs.working-directory }}
+                  env: ${{ inputs.env }}
             - name: Lighthouse CI
               working-directory: ${{ inputs.app-directory }}
               env:
