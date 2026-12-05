@@ -142,12 +142,6 @@ jobs:
                   ref: ${{ job.workflow_sha }}
                   path: .deploy-actions
                   persist-credentials: false
-            - id: runtime
-              uses: ./.deploy-actions/setup-runtime
-              with:
-                  runtime: ${{ inputs.runtime }}
-                  node-version-file: ${{ inputs.node-version-file }}
-                  working-directory: ${{ inputs.working-directory }}
             - if: inputs.doctor
               uses: ./.deploy-actions/setup-alint
               with:
@@ -155,6 +149,32 @@ jobs:
             - name: Remove the deploy-actions checkout before the repository checks
               working-directory: .
               run: rm -rf .deploy-actions
+            - name: Check inputs
+              env:
+                  RUNTIME: ${{ inputs.runtime }}
+              working-directory: .
+              run: |
+                  case "$RUNTIME" in
+                      bun | node) ;;
+                      *) echo "::error::runtime must be bun or node, got '$RUNTIME'"; exit 1 ;;
+                  esac
+            - if: inputs.runtime == 'bun'
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version-file: ${{ inputs.working-directory }}/package.json
+            - if: inputs.runtime == 'node' || inputs.node-version-file != ''
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: ${{ inputs.node-version-file || format('{0}/package.json', inputs.working-directory) }}
+            - name: Install
+              env:
+                  RUNTIME: ${{ inputs.runtime }}
+              run: |
+                  if [ "$RUNTIME" = node ]; then
+                      npm ci
+                  else
+                      bun install --frozen-lockfile
+                  fi
 
             - name: Restore the Turbo cache
               if: inputs.turbo-cache && hashFiles(format('{0}/turbo.json', inputs.working-directory)) != ''

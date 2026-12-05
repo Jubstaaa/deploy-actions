@@ -122,7 +122,7 @@ A `pages` job reads the `ci.collect.url` list of the `config` (default `lighthou
 
 ### `setup-alint`
 
-Installs the pinned alint version from the author's prebuilt binary on npm (`@asamarts/alint-linux-x64`, published with SLSA provenance), checked against a pinned SHA-256, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit; `install-only: 'true'` skips the ruleset. The quality gate and `doctor` both install alint through it, from a checkout of this repository at the called workflow's commit.
+Installs the pinned alint version from the author's prebuilt binary on npm (`@asamarts/alint-linux-x64`, published with SLSA provenance), checked against a pinned SHA-256, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit; `install-only: 'true'` skips the ruleset. The quality gate and `doctor` both install alint through it, from a checkout of this repository at the called workflow's commit that is removed before the repository checks (setup-alint has no post step, so nothing needs it afterwards).
 
 ```yaml
 - id: alint
