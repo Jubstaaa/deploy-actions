@@ -1,0 +1,41 @@
+name: Run a package script
+description: >-
+    Runs one package.json script with extra environment given as KEY=value lines.
+inputs:
+    run:
+        description: Prefix that runs a package script, npm run or bun run (the run output of setup-runtime).
+        required: true
+    script:
+        description: Script name.
+        required: true
+    working-directory:
+        description: Directory holding package.json.
+        required: false
+        default: .
+    env:
+        description: >-
+            Extra environment for the script, as KEY=value lines. Workflow inputs are
+            recorded in the run log, so these are placeholders and flags, never secrets.
+        required: false
+        default: ''
+runs:
+    using: composite
+    steps:
+        - shell: bash
+          working-directory: ${{ inputs.working-directory }}
+          env:
+              EXTRA_ENV: ${{ inputs.env }}
+              RUN: ${{ inputs.run }}
+              SCRIPT: ${{ inputs.script }}
+          run: |
+              case "$SCRIPT" in
+                  '' | *[!a-zA-Z0-9:._-]*) echo "::error::script name must be [A-Za-z0-9:._-], got '$SCRIPT'"; exit 1 ;;
+              esac
+              while IFS= read -r line; do
+                  [ -n "$line" ] || continue
+                  case "$line" in
+                      [A-Za-z_]*=*) export "${line?}" ;;
+                      *) echo "::error::env must be KEY=value lines, got '$line'"; exit 1 ;;
+                  esac
+              done <<< "$EXTRA_ENV"
+              $RUN "$SCRIPT"
