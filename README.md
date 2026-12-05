@@ -122,7 +122,7 @@ A `pages` job reads the `ci.collect.url` list of the `config` (default `lighthou
 
 ### `setup-alint`
 
-Installs the pinned alint version from the author's prebuilt binary on npm (`@asamarts/alint-linux-x64`, published with SLSA provenance), checked against a pinned SHA-256, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit.
+Installs the pinned alint version from the author's prebuilt binary on npm (`@asamarts/alint-linux-x64`, published with SLSA provenance), checked against a pinned SHA-256, and fetches the `@jubstaa/config` ruleset, whose path is the `config` output. `version`, `sha256` and `config-version` are inputs with the current pin as default, so a bump is one edit; `install-only: 'true'` skips the ruleset. The quality gate and `doctor` both install alint through it, from a checkout of this repository at the called workflow's commit.
 
 ```yaml
 - id: alint
@@ -190,10 +190,10 @@ Fails a pull request whose title is not a Conventional Commit, `type(scope): sum
 
 ```yaml
 on: { pull_request: { types: [opened, edited, synchronize, reopened] } }
-jobs: { title: { uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@<sha> } }
+jobs: { title: { permissions: { pull-requests: read }, uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@<sha> } }
 ```
 
-The status check it reports is **`title / title`**. These repositories squash-merge, so the title becomes the commit message, and release-please and a generated changelog read its type. A commit-msg hook would check every local commit that is then thrown away; the title is the one message that survives, it is checked by CI so it cannot be skipped, and it also covers pull requests opened from the web. The types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci`, `chore` and `revert`. List `edited` among the caller's event types, or fixing a title will not re-run the check.
+It runs `amannn/action-semantic-pull-request`, which reads the pull request through the API, so the caller grants `pull-requests: read`. The status check it reports is **`title / title`**. These repositories squash-merge, so the title becomes the commit message, and release-please and a generated changelog read its type. A commit-msg hook would check every local commit that is then thrown away; the title is the one message that survives, it is checked by CI so it cannot be skipped, and it also covers pull requests opened from the web. The types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci`, `chore` and `revert`. List `edited` among the caller's event types, or fixing a title will not re-run the check.
 
 ### `playwright-smoke` (reusable workflow)
 
@@ -389,11 +389,7 @@ comment cannot be run, so it rots silently. What was worth keeping is here.
 - **Input checks.** `lib/validate.sh` holds the checks the actions share (names,
   whole numbers, booleans, digests); the forced commands on the host repeat the
   ones that guard the host, since they cannot trust the caller.
-- **`cloudflare`, the version id.** `cloudflare/run-wrangler.sh` reads it from
-  wrangler's output file (`WRANGLER_OUTPUT_FILE_PATH`, the `deploy` and
-  `version-upload` entries) and only falls back to the log for a wrangler too old
-  to write one. The command and config are passed as an argument array, so a
-  config path with a space stays one argument.
+- **`cloudflare`, the version id.** The upload itself is `cloudflare/wrangler-action`, which runs the project's own wrangler; the action reads the version id from its `command-output`, so the rollback workflow can target it.
 - **`compose`, `:latest`.** It moves by digest when one is given, so a tag
   re-pushed in the meantime cannot become `:latest`.
 - **`static`.** A new release is compared with the live one by content, not

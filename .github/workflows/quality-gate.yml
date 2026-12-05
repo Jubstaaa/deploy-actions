@@ -114,8 +114,6 @@ permissions:
     contents: read
 
 env:
-    ALINT_VERSION: 0.23.0
-    ALINT_SHA256: 34be2200f93d339db64b3f81aa2c9cb9abc0ea53ec57e2cc7c88ba7d80324142
     JUBSTAA_CONFIG_VERSION: 3.14.0
     ZIZMOR_VERSION: v1.33.1
     HADOLINT_VERSION: v2.15.1
@@ -134,44 +132,29 @@ jobs:
         env:
             RUN: ${{ inputs.runtime == 'node' && 'npm run' || 'bun run' }}
         steps:
-            - name: Install alint (the author's prebuilt npm binary, checked against a pinned SHA-256)
-              if: inputs.doctor
-              working-directory: .
-              run: |
-                  curl -fsSL -o "$RUNNER_TEMP/alint.tgz" "https://registry.npmjs.org/@asamarts/alint-linux-x64/-/alint-linux-x64-${ALINT_VERSION}.tgz"
-                  echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tgz" | sha256sum -c -
-                  tar -xzf "$RUNNER_TEMP/alint.tgz" -C "$RUNNER_TEMP" package/bin/alint
-                  sudo install -m 0755 "$RUNNER_TEMP/package/bin/alint" /usr/local/bin/alint
-            - name: Check inputs
-              env:
-                  RUNTIME: ${{ inputs.runtime }}
-              working-directory: .
-              run: |
-                  case "$RUNTIME" in
-                      bun | node) ;;
-                      *) echo "::error::runtime must be bun or node, got '$RUNTIME'"; exit 1 ;;
-                  esac
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
                   fetch-depth: ${{ inputs.gitleaks && '0' || '1' }}
-            - if: inputs.runtime == 'bun'
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  bun-version-file: ${{ inputs.working-directory }}/package.json
-            - if: inputs.runtime == 'node' || inputs.node-version-file != ''
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - id: runtime
+              uses: ./.deploy-actions/setup-runtime
               with:
-                  node-version-file: ${{ inputs.node-version-file || format('{0}/package.json', inputs.working-directory) }}
-            - name: Install
-              env:
-                  RUNTIME: ${{ inputs.runtime }}
-              run: |
-                  if [ "$RUNTIME" = node ]; then
-                      npm ci
-                  else
-                      bun install --frozen-lockfile
-                  fi
+                  runtime: ${{ inputs.runtime }}
+                  node-version-file: ${{ inputs.node-version-file }}
+                  working-directory: ${{ inputs.working-directory }}
+            - if: inputs.doctor
+              uses: ./.deploy-actions/setup-alint
+              with:
+                  install-only: 'true'
+            - name: Remove the deploy-actions checkout before the repository checks
+              working-directory: .
+              run: rm -rf .deploy-actions
 
             - name: Restore the Turbo cache
               if: inputs.turbo-cache && hashFiles(format('{0}/turbo.json', inputs.working-directory)) != ''
