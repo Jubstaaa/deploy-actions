@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# static/release.sh: prepare, upload and activate through the host's forced command.
 
 setup() {
     export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"

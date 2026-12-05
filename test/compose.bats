@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# compose/release.sh: what reaches the host's forced command.
 
 setup() {
     export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
