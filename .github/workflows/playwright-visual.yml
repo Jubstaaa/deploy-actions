@@ -90,11 +90,12 @@ jobs:
             - name: Screenshots
               working-directory: .deploy-actions/playwright-visual
               env:
-                  APP_DIRECTORY: ${{ github.workspace }}/${{ inputs.app-directory }}
+                  APP_DIRECTORY: ${{ inputs.app-directory }}
                   CONFIG: ${{ inputs.config }}
                   SNAPSHOT_DIR: ${{ inputs.snapshot-dir }}
                   VISUAL_UPDATE: ${{ inputs.update }}
               run: |
+                  APP_DIRECTORY="$GITHUB_WORKSPACE/$APP_DIRECTORY"
                   export VISUAL_LIGHTHOUSE_CONFIG="$APP_DIRECTORY/$CONFIG"
                   export VISUAL_SNAPSHOT_DIR="$APP_DIRECTORY/$SNAPSHOT_DIR"
                   bun run test
