@@ -70,6 +70,8 @@ jobs:
                   ref: ${{ job.workflow_sha }}
                   path: .deploy-actions
                   persist-credentials: false
+            - name: Install unzip, which setup-bun needs
+              run: apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
             - id: runtime
               uses: ./.deploy-actions/setup-runtime
               with:
