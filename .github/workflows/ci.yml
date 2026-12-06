@@ -280,6 +280,20 @@ jobs:
                   glitchtip-cli --version
                   test "$OUTCOME" = failure
 
+    chrome-web-store:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-runtime
+              with:
+                  working-directory: chrome-web-store
+            - name: bun test
+              working-directory: chrome-web-store
+              run: bun test
+
     image-scan:
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -305,7 +319,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, quality-gate, lighthouse, lighthouse-build-per-page, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, setup-alint, setup-runtime, sourcemaps]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-build-per-page, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, setup-alint, setup-runtime, sourcemaps]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:

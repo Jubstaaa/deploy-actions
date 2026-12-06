@@ -1,0 +1,13 @@
+{
+  "name": "chrome-web-store",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "chrome-webstore-upload": "^6.0.1",
+    "zod": "^4.6.7"
+  },
+  "packageManager": "bun@1.4.4"
+}
