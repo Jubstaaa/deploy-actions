@@ -1,0 +1,13 @@
+{
+    "name": "playwright-visual",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "playwright test"
+    },
+    "dependencies": {
+        "@playwright/test": "1.65.2",
+        "serve": "14.2.8"
+    },
+    "packageManager": "bun@1.4.4"
+}

@@ -294,6 +294,49 @@ jobs:
               working-directory: chrome-web-store
               run: bun test
 
+    playwright-visual:
+        uses: ./.github/workflows/playwright-visual.yml
+        with:
+            working-directory: test/fixtures/lighthouse/site
+            app-directory: test/fixtures/lighthouse/site
+            config: lighthouserc.static.json
+            env: |
+                LIGHTHOUSE_ENV_PROBE=passed
+
+    playwright-visual-failures:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        container:
+            image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+        env:
+            VISUAL_LIGHTHOUSE_CONFIG: ${{ github.workspace }}/test/fixtures/lighthouse/site/lighthouserc.static.json
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-runtime
+              with:
+                  working-directory: playwright-visual
+            - name: Build the fixture
+              working-directory: test/fixtures/lighthouse/site
+              env:
+                  LIGHTHOUSE_ENV_PROBE: passed
+              run: bun run build
+            - name: A missing reference screenshot fails
+              working-directory: playwright-visual
+              env:
+                  VISUAL_SNAPSHOT_DIR: ${{ runner.temp }}/no-snapshots
+              run: '! bun run test'
+            - name: The unchanged page passes, the same page with one more character fails
+              working-directory: playwright-visual
+              env:
+                  VISUAL_SNAPSHOT_DIR: ${{ github.workspace }}/test/fixtures/lighthouse/site/visual-snapshots
+                  PAGE: ${{ github.workspace }}/test/fixtures/lighthouse/site/out/index.html
+              run: |
+                  bun run test
+                  sed -i 's#</h1>#.</h1>#' "$PAGE"
+                  ! bun run test
+
     image-scan:
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -319,7 +362,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-build-per-page, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, setup-alint, setup-runtime, sourcemaps]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-build-per-page, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-runtime, sourcemaps]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
