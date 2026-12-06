@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.0.0...v4.1.0) (2026-12-06)
+
+
+### Features
+
+* **release-please:** take the GitHub App client ID ([#111](https://github.com/Jubstaaa/deploy-actions/issues/111)) ([a6b100a](https://github.com/Jubstaaa/deploy-actions/commit/a6b100afbbc1c8a0c76d82b1d7a5142173b3df5a))
+
 ## [4.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v3.3.0...v4.0.0) (2026-12-05)
 
 
