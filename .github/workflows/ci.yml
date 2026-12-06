@@ -327,6 +327,6 @@ jobs:
                   persist-credentials: false
             - uses: ./release-please
               with:
-                  app-id: ${{ vars.APP_ID }}
+                  client-id: ${{ vars.APP_CLIENT_ID }}
                   private-key: ${{ secrets.APP_PRIVATE_KEY }}
                   release-type: simple

@@ -5,9 +5,14 @@ description: >-
     major-tag, each release also moves the major tag (v1) onto it. The calling
     job needs contents: write and pull-requests: write.
 inputs:
+    client-id:
+        description: Client ID of the GitHub App, normally the APP_CLIENT_ID repository variable.
+        required: false
+        default: ''
     app-id:
-        description: ID of the GitHub App, normally the APP_ID repository variable.
-        required: true
+        description: Deprecated, use client-id. Numeric ID of the GitHub App, still accepted while callers move over.
+        required: false
+        default: ''
     private-key:
         description: Private key of the GitHub App, normally the APP_PRIVATE_KEY secret.
         required: true
@@ -47,7 +52,7 @@ runs:
         - id: app
           uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
           with:
-              app-id: ${{ inputs.app-id }}
+              client-id: ${{ inputs.client-id || inputs.app-id }}
               private-key: ${{ inputs.private-key }}
               permission-contents: write
               permission-pull-requests: write
