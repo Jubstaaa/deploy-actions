@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.1.0...v4.2.0) (2026-12-06)
+
+
+### Features
+
+* add chrome-web-store action for keyless extension publishing ([#115](https://github.com/Jubstaaa/deploy-actions/issues/115)) ([ffc3513](https://github.com/Jubstaaa/deploy-actions/commit/ffc35139afa48193e2d843915745075a821cf06e))
+
 ## [4.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.0.0...v4.1.0) (2026-12-06)
 
 
