@@ -11,7 +11,7 @@ jobs:
   visual:
     uses: Jubstaaa/deploy-actions/.github/workflows/playwright-visual.yml@<sha>
     with:
-      output-path: out
+      app-directory: site
 ```
 
 The page list and the server come from the Lighthouse CI config (`ci.collect.url`, plus `staticDistDir` or `startServerCommand`), so a site keeps one list of pages. A config that points at a deployed site has neither and is refused: these tests compare a build, not live data.
@@ -49,7 +49,7 @@ jobs:
   update:
     uses: Jubstaaa/deploy-actions/.github/workflows/playwright-visual.yml@<sha>
     with:
-      output-path: out
+      app-directory: site
       update: true
       app-client-id: ${{ vars.APP_CLIENT_ID }}
     secrets:
