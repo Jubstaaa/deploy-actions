@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.3.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.3.0...v4.3.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* stage visual screenshots before the API commit ([#119](https://github.com/Jubstaaa/deploy-actions/issues/119)) ([cb45d54](https://github.com/Jubstaaa/deploy-actions/commit/cb45d541f81fcfe41f99888685f29c30dd5c565c))
+
 ## [4.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.2.0...v4.3.0) (2026-12-06)
 
 
