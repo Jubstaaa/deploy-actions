@@ -224,6 +224,12 @@ Creates a release on a [GlitchTip](https://glitchtip.com/documentation/cli) serv
 
 Inputs, behaviour and examples: [`sourcemaps/README.md`](sourcemaps/README.md).
 
+### `chrome-web-store`
+
+Uploads an extension zip to the Chrome Web Store and submits it for publishing, signed in through Workload Identity Federation instead of a stored key.
+
+Inputs, behaviour and examples: [`chrome-web-store/README.md`](chrome-web-store/README.md).
+
 ### `cloudflare`
 
 The Workers counterpart of `compose`: hand a built project to wrangler.
