@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.2.0...v4.3.0) (2026-12-06)
+
+
+### Features
+
+* add playwright-visual workflow for screenshot comparison ([#117](https://github.com/Jubstaaa/deploy-actions/issues/117)) ([c67f24f](https://github.com/Jubstaaa/deploy-actions/commit/c67f24fc020a1927bf5547f2327dfc33ddae132f))
+
 ## [4.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.1.0...v4.2.0) (2026-12-06)
 
 
