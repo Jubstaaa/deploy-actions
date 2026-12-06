@@ -300,7 +300,6 @@ jobs:
             working-directory: test/fixtures/lighthouse/site
             app-directory: test/fixtures/lighthouse/site
             config: lighthouserc.static.json
-            update: true
             env: |
                 LIGHTHOUSE_ENV_PROBE=passed
 
