@@ -11,3 +11,6 @@ paths:
     .github/workflows/doctor.yml:
         ignore:
             - 'property "workflow_(repository|sha)" is not defined in object type'
+    .github/workflows/playwright-visual.yml:
+        ignore:
+            - 'property "workflow_(repository|sha)" is not defined in object type'

@@ -218,6 +218,12 @@ Opens already deployed pages in Chromium after a deploy. It needs no secrets and
 
 Inputs, behaviour and examples: [`playwright-smoke/README.md`](playwright-smoke/README.md).
 
+### `playwright-visual` (reusable workflow)
+
+Compares full-page screenshots of a pull request's build with reference screenshots in the repository, for the pages of the site's Lighthouse CI config.
+
+Inputs, behaviour and examples: [`playwright-visual/README.md`](playwright-visual/README.md).
+
 ### `sourcemaps`
 
 Creates a release on a [GlitchTip](https://glitchtip.com/documentation/cli) server and uploads a build's source maps to it:
