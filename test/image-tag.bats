@@ -24,7 +24,7 @@ setup() {
     grep -qx "tag=$tree" "$GITHUB_OUTPUT"
     grep -qx "found=true" "$GITHUB_OUTPUT"
     grep -qx "digest=$digest" "$GITHUB_OUTPUT"
-    grep -q "<attestation> <verify> <oci://$IMAGE@$digest> <--repo> <owner/app>" "$FAKE_LOG"
+    grep -q "<attestation> <verify> <oci://$IMAGE@$digest> <--repo> <owner/app> <--deny-self-hosted-runners>" "$FAKE_LOG"
     grep -qx "docker buildx imagetools create --tag $IMAGE:main-sha $IMAGE@$digest" "$FAKE_LOG"
 }
 
