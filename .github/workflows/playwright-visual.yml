@@ -31,6 +31,10 @@ on:
                 description: 'Directory of the reference screenshots, relative to app-directory.'
                 type: string
                 default: visual-snapshots
+            clock:
+                description: 'Fixed time for Date.now() and new Date() in the page, as an ISO 8601 date-time with a time zone (2026-01-15T12:00:00Z), for pages that show dates or durations. Timers keep running. Empty leaves the real clock.'
+                type: string
+                default: ''
             update:
                 description: 'Take new reference screenshots instead of comparing, and commit them to the branch a workflow_dispatch run was started on.'
                 type: boolean
@@ -93,6 +97,7 @@ jobs:
                   APP_DIRECTORY: ${{ inputs.app-directory }}
                   CONFIG: ${{ inputs.config }}
                   SNAPSHOT_DIR: ${{ inputs.snapshot-dir }}
+                  VISUAL_CLOCK: ${{ inputs.clock }}
                   VISUAL_UPDATE: ${{ inputs.update }}
               run: |
                   APP_DIRECTORY="$GITHUB_WORKSPACE/$APP_DIRECTORY"

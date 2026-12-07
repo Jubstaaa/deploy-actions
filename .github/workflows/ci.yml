@@ -328,13 +328,15 @@ jobs:
                   export VISUAL_LIGHTHOUSE_CONFIG="$GITHUB_WORKSPACE/test/fixtures/lighthouse/site/lighthouserc.static.json"
                   export VISUAL_SNAPSHOT_DIR="$RUNNER_TEMP/no-snapshots"
                   ! bun run test
-            - name: The unchanged page passes, the same page with one more character fails
+            - name: The unchanged page passes, also with a fixed clock; a clock without a time zone and the same page with one more character fail
               working-directory: playwright-visual
               run: |
                   site="$GITHUB_WORKSPACE/test/fixtures/lighthouse/site"
                   export VISUAL_LIGHTHOUSE_CONFIG="$site/lighthouserc.static.json"
                   export VISUAL_SNAPSHOT_DIR="$site/visual-snapshots"
                   bun run test
+                  VISUAL_CLOCK=2026-01-15T12:00:00Z bun run test
+                  if VISUAL_CLOCK=2026-01-15 bun run test; then exit 1; fi
                   sed -i 's#</h1>#.</h1>#' "$site/out/index.html"
                   ! bun run test
 
