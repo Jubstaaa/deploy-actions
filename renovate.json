@@ -18,6 +18,14 @@
             ],
             "datasourceTemplate": "npm",
             "depNameTemplate": "@jubstaa/config"
+        },
+        {
+            "customType": "regex",
+            "description": "The pinned Hurl version of setup-hurl; the sha256 default is bumped in the same pull request.",
+            "managerFilePatterns": ["/^setup-hurl/action\\.yml$/"],
+            "matchStrings": ["version:\\n(?:[^\\n]*\\n){2}\\s+default: (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+            "datasourceTemplate": "github-releases",
+            "depNameTemplate": "Orange-OpenSource/hurl"
         }
     ]
 }
