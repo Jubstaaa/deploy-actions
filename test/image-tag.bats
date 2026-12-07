@@ -7,7 +7,9 @@ setup() {
     script="$BATS_TEST_DIRNAME/../image-tag/tag.sh"
     export GITHUB_OUTPUT="$BATS_TEST_TMPDIR/output"
     : >"$GITHUB_OUTPUT"
-    export IMAGE=ghcr.io/owner/app
+    export IMAGE=ghcr.io/owner/app GITHUB_REPOSITORY=owner/app
+    digest=sha256:$(printf 'a%.0s' {1..64})
+    pr_head=$(printf 'b%.0s' {1..40})
     cd "$BATS_TEST_TMPDIR"
     git init -q repo && cd repo
     echo a >file
@@ -16,18 +18,43 @@ setup() {
     tree=$(git rev-parse 'HEAD^{tree}')
 }
 
-@test "the tag is the tree hash and a pushed image is reported" {
-    run "$script"
+@test "an attested image built from this tree is found and promoted" {
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree PROMOTE_TO=main-sha run "$script"
     [ "$status" -eq 0 ]
     grep -qx "tag=$tree" "$GITHUB_OUTPUT"
-    grep -qx "exists=true" "$GITHUB_OUTPUT"
-    grep -qx "docker buildx imagetools inspect $IMAGE:$tree" "$FAKE_LOG"
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    grep -qx "digest=$digest" "$GITHUB_OUTPUT"
+    grep -q "<attestation> <verify> <oci://$IMAGE@$digest> <--repo> <owner/app>" "$FAKE_LOG"
+    grep -qx "docker buildx imagetools create --tag $IMAGE:main-sha $IMAGE@$digest" "$FAKE_LOG"
 }
 
-@test "a missing image is reported, not an error" {
-    FAKE_IMAGE_MISSING=true run "$script"
+@test "a missing image is built" {
+    run "$script"
     [ "$status" -eq 0 ]
-    grep -qx "exists=false" "$GITHUB_OUTPUT"
+    grep -qx "found=false" "$GITHUB_OUTPUT"
+    ! grep -q attestation "$FAKE_LOG"
+}
+
+@test "an image without an attestation is not trusted" {
+    FAKE_IMAGE_DIGEST=$digest PROMOTE_TO=main-sha run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx "found=false" "$GITHUB_OUTPUT"
+    grep -qx "digest=" "$GITHUB_OUTPUT"
+    ! grep -q "imagetools create" "$FAKE_LOG"
+    [[ "$output" == *"building again"* ]]
+}
+
+@test "an image attested from a commit with another tree is not trusted" {
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head PROMOTE_TO=main-sha run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx "found=false" "$GITHUB_OUTPUT"
+    ! grep -q "imagetools create" "$FAKE_LOG"
+}
+
+@test "without promote-to nothing is tagged" {
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree run "$script"
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    ! grep -q "imagetools create" "$FAKE_LOG"
 }
 
 @test "a squash of the same content gets the same tag" {

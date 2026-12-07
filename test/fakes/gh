@@ -3,6 +3,16 @@ printf 'gh' >>"${FAKE_LOG:?}"
 printf ' <%s>' "$@" >>"$FAKE_LOG"
 echo >>"$FAKE_LOG"
 case "$*" in
+"attestation verify"*)
+    [[ -n "${FAKE_ATTESTED_SHAS:-}" ]] || { echo "no attestations" >&2; exit 1; }
+    printf "%s\n" "$FAKE_ATTESTED_SHAS"
+    ;;
+"api repos/"*"/git/commits/"*)
+    args="$*"
+    sha=${args##*/git/commits/}
+    sha=${sha%% *}
+    [[ "$sha" == "${FAKE_TREE_OF_SHA:-}" ]] && echo "${FAKE_TREE:-}" || echo 0000000000000000000000000000000000000000
+    ;;
 *"-X PATCH"*)
     case "${FAKE_PATCH:-ok}" in
     missing) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;

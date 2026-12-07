@@ -114,21 +114,26 @@ With `image-digest` the host refuses a container that does not run that exact im
 
 ### `image-tag` and `kamal`
 
-Build once, deploy what was tested. `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`) and reports whether the registry already has it. The pull request builds, scans and pushes that tag; a squash merge of an up-to-date branch has the same tree, so main finds the image and skips the build. Main builds only when the tree is new, for example after a merge of a branch that was behind. Images need the label `service=<kamal service>`, which Kamal checks.
+Build once, deploy what was tested. `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`). The pull request builds, scans and pushes that tag with `docker/build-push-action` and attests it with `actions/attest-build-provenance` (subject the pushed `digest`). A squash merge of an up-to-date branch has the same tree, so on main `image-tag` finds the image, and trusts it only if its provenance attestation verifies for this repository and the attested commit has exactly this tree. The tag alone proves nothing: any workflow that can push to the registry could push it, including an action version a dependency update brings in. With `promote-to: ${{ github.sha }}` the verified digest gets the main commit's SHA as its tag, a name no pull request can know in advance, and that tag is what Kamal deploys. Main builds, scans and pushes the SHA tag itself when nothing verified exists, for example after merging a branch that was behind, or in a private repository without attestations. Images need the label `service=<kamal service>`, which Kamal checks.
 
 ```yaml
 - id: image
   uses: Jubstaaa/deploy-actions/image-tag@<sha>
   with:
     image: ghcr.io/me/myapp
+    promote-to: ${{ github.event_name == 'push' && github.sha || '' }}
+  env:
+    GH_TOKEN: ${{ github.token }}
 ```
+
+The pull-request job needs `packages: write`, `id-token: write` and `attestations: write`; the main job `packages: write` and `attestations: read`.
 
 `kamal` deploys that tag with the official Kamal image (`kamal deploy --skip-push --version <tag>`), pinned by digest. The repository keeps `config/deploy.yml` and `.kamal/secrets` (`KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD`). The `ssh` action runs first and pins the host key; `deploy.yml` lists its alias under `servers` with `ssh: {user: deploy, config: true}`, because Kamal otherwise connects as root.
 
 ```yaml
 - uses: Jubstaaa/deploy-actions/kamal@<sha>
   with:
-    version: ${{ needs.image.outputs.tag }}
+    version: ${{ github.sha }}
     registry-password: ${{ secrets.GITHUB_TOKEN }}
 ```
 
