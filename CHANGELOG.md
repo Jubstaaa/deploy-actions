@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.4.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.3.1...v4.4.0) (2026-12-07)
+
+
+### Features
+
+* **playwright-visual:** add a clock input that fixes the page time ([#122](https://github.com/Jubstaaa/deploy-actions/issues/122)) ([f734c14](https://github.com/Jubstaaa/deploy-actions/commit/f734c1411db5d7706d0d4a0ecf2a61cde63c938a))
+
 ## [4.3.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.3.0...v4.3.1) (2026-12-06)
 
 
