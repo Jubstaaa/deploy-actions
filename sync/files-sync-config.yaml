@@ -76,22 +76,22 @@ patterns:
           title: 'chore: sync standard.yml from deploy-actions'
 
     - files:
+          - from: sync/workflows/standard-with-doctor.yml
+            to: .github/workflows/standard.yml
           - from: sync/workflows/release-please.yml
             to: .github/workflows/release-please.yml
       repositories:
           - Jubstaaa/iconstate
           - Jubstaaa/lol-config-editor
       commit:
-          subject: sync release-please.yml from deploy-actions
+          subject: sync standard.yml and release-please.yml from deploy-actions
       pull_request:
-          title: 'chore: sync release-please.yml from deploy-actions'
+          title: 'chore: sync standard.yml and release-please.yml from deploy-actions'
 
     - files:
           - from: sync/workflows/standard-with-doctor.yml
             to: .github/workflows/standard.yml
       repositories:
-          - Jubstaaa/iconstate
-          - Jubstaaa/lol-config-editor
           - Jubstaaa/prosbase-v2
           - Jubstaaa/webgooh-proxy
           - Jubstaaa/webgooh-stacks
