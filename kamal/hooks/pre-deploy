@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+: "${KAMAL_IMAGE_NAME:?}" "${KAMAL_IMAGE_DIGEST:?}" "${KAMAL_VERSION:?}" "${KAMAL_HOSTS:?}"
+
+for host in $(echo "$KAMAL_HOSTS" | tr ',' ' '); do
+    digests=$(ssh -o UpdateHostKeys=no "$host" docker image inspect --format "'{{join .RepoDigests \" \"}}'" "$KAMAL_IMAGE_NAME:$KAMAL_VERSION")
+    case " $digests " in
+    *" $KAMAL_IMAGE_NAME@$KAMAL_IMAGE_DIGEST "*) echo "$host pulled $KAMAL_IMAGE_NAME@$KAMAL_IMAGE_DIGEST" ;;
+    *)
+        echo "$host pulled $KAMAL_IMAGE_NAME:$KAMAL_VERSION as [$digests], not the verified $KAMAL_IMAGE_DIGEST" >&2
+        exit 1
+        ;;
+    esac
+done

@@ -9,7 +9,15 @@ description: >-
     have set up the host alias that deploy.yml lists under servers.
 inputs:
     version:
-        description: Image tag to deploy, normally the tag the image-tag action returned.
+        description: Image tag to deploy, normally the commit SHA.
+        required: true
+    image:
+        description: Image name without tag, e.g. ghcr.io/owner/app (the registry server plus deploy.yml's image).
+        required: true
+    image-digest:
+        description: >-
+            Digest the image-tag action verified. The action's pre-deploy hook checks on every host that
+            the pulled tag is this digest before anything boots, so a tag re-pushed after the check never runs.
         required: true
     registry-password:
         description: Registry token the host pulls with (GITHUB_TOKEN with packages:read).
@@ -29,14 +37,19 @@ runs:
           shell: bash
           env:
               VERSION: ${{ inputs.version }}
+              DIGEST: ${{ inputs.image-digest }}
           run: |
               source "$GITHUB_ACTION_PATH/../lib/validate.sh"
               require_name version "$VERSION"
+              [[ -n "$DIGEST" ]] || fail "image-digest is required: pass the digest the image-tag action verified"
+              require_digest_or_empty image-digest "$DIGEST"
         - name: Deploy
           shell: bash
           env:
               VERSION: ${{ inputs.version }}
               CONFIG_FILE: ${{ inputs.config-file }}
+              IMAGE: ${{ inputs.image }}
+              IMAGE_DIGEST: ${{ inputs.image-digest }}
               KAMAL_IMAGE: ${{ inputs.kamal-image }}
               KAMAL_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
           run: '"$GITHUB_ACTION_PATH/deploy.sh"'
