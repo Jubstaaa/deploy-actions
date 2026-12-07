@@ -196,7 +196,7 @@ It runs as the last job of CI on `main`, after `check`, so a red main cannot rel
 
 ### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`
 
-Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs the pinned [Hurl](https://hurl.dev) binary checked against its SHA-256, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
+Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
 
 ### Synced files
 

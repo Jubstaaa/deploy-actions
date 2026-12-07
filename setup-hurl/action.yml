@@ -1,29 +1,15 @@
 name: Set up Hurl
 description: >-
-    Installs the pinned Hurl version from its official Linux x64 release, checked
-    against a pinned SHA-256, for declarative HTTP smoke tests of a running image.
-    Version and checksum live here only, so a bump is one edit.
-inputs:
-    version:
-        description: Hurl version.
-        required: false
-        default: 8.1.0
-    sha256:
-        description: SHA-256 of the hurl-<version>-x86_64-unknown-linux-gnu.tar.gz release asset.
-        required: false
-        default: b497e7ab328100c507f1f3323ebe7cc5990d831ae4f9473b74d40b02971da4ca
+    Installs Hurl from the runner's Ubuntu archive, for declarative HTTP smoke
+    tests of an image started in the same job. The upstream Linux binaries need
+    libxml2.so.2, which Ubuntu 26.04 no longer ships
+    (https://github.com/Orange-OpenSource/hurl/issues/5426).
 runs:
     using: composite
     steps:
-        - name: Install Hurl (the official release, checked against a pinned SHA-256)
+        - name: Install Hurl from the Ubuntu archive
           shell: bash
-          env:
-              HURL_VERSION: ${{ inputs.version }}
-              HURL_SHA256: ${{ inputs.sha256 }}
           run: |
-              asset="hurl-${HURL_VERSION}-x86_64-unknown-linux-gnu"
-              curl -fsSL -o "$RUNNER_TEMP/hurl.tgz" "https://github.com/Orange-OpenSource/hurl/releases/download/${HURL_VERSION}/${asset}.tar.gz"
-              echo "${HURL_SHA256}  $RUNNER_TEMP/hurl.tgz" | sha256sum -c -
-              tar -xzf "$RUNNER_TEMP/hurl.tgz" -C "$RUNNER_TEMP" "${asset}/bin/hurl"
-              sudo install -m 0755 "$RUNNER_TEMP/${asset}/bin/hurl" /usr/local/bin/hurl
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq --no-install-recommends hurl
               hurl --version
