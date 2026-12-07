@@ -117,7 +117,7 @@ snapshots() {
     snapshots
     FAKE_DEPLOY_FAIL=1 run "$script"
     [ "$status" -eq 1 ]
-    stop=$(grep -n 'kamal:test app stop' "$FAKE_LOG" | cut -d: -f1)
+    stop=$(grep -n 'kamal:test app stop --version abc123' "$FAKE_LOG" | cut -d: -f1)
     restore=$(grep -n 'app-snapshot app restore old 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
     back=$(grep -n 'kamal:test rollback --skip-hooks old' "$FAKE_LOG" | cut -d: -f1)
     [ "$stop" -lt "$restore" ] && [ "$restore" -lt "$back" ]
@@ -153,7 +153,7 @@ snapshots() {
     snapshots
     RESTORE_SNAPSHOT=true run "$script"
     [ "$status" -eq 0 ]
-    stop=$(grep -n 'kamal:test app stop' "$FAKE_LOG" | cut -d: -f1)
+    stop=$(grep -n 'kamal:test app stop --version abc123' "$FAKE_LOG" | cut -d: -f1)
     restore=$(grep -n 'app-snapshot app restore abc123 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
     dep=$(grep -n 'deploy --skip-push --version abc123' "$FAKE_LOG" | cut -d: -f1)
     [ "$stop" -lt "$restore" ] && [ "$restore" -lt "$dep" ]

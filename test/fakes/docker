@@ -10,6 +10,6 @@ if [[ "$1 $2 $3" == "buildx imagetools inspect" ]]; then
 fi
 printf 'env KAMAL_REGISTRY_PASSWORD=%s\n' "${KAMAL_REGISTRY_PASSWORD:-}" >>"$FAKE_LOG"
 case " $* " in
-*" config --config-file "*) printf '%b' "${FAKE_KAMAL_CONFIG:-}" ;;
+*" config --version "*) printf '%b' "${FAKE_KAMAL_CONFIG:-}" ;;
 *" deploy --skip-push "*) [[ -z "${FAKE_DEPLOY_FAIL:-}" ]] || exit 1 ;;
 esac

@@ -53,7 +53,7 @@ fi
 
 service=$(sed -n 's/^service: *//p' "$CONFIG_FILE" | tail -n 1)
 [[ "$service" =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "could not read the service name from $CONFIG_FILE"
-hosts=$(kamal config | awk '/^:hosts:/{f=1;next} /^:/{f=0} f && /^- /{print $2}')
+hosts=$(kamal config --version "$VERSION" | awk '/^:hosts:/{f=1;next} /^:/{f=0} f && /^- /{print $2}')
 [[ -n "$hosts" && $(wc -l <<<"$hosts") -eq 1 ]] || fail "SQLite snapshots need exactly one host, got: ${hosts//$'\n'/ }"
 host=$hosts
 
@@ -67,7 +67,7 @@ snapshot_tool() {
 
 if [[ "$restore" == true ]]; then
     echo "stopping $service to restore the snapshot taken while $VERSION ran"
-    kamal app stop
+    kamal app stop --version "$VERSION"
     snapshot_tool restore "$VERSION" || fail "the restore failed; $service is stopped, redeploy to start it"
     deploy
     exit 0
@@ -88,8 +88,8 @@ if [[ -z "$prev" ]]; then
     exit 1
 fi
 echo "::error::$VERSION failed; stopping $service, restoring the snapshot and starting $prev"
-kamal app stop || echo "::error::could not stop $service"
-if snapshot_tool restore "$prev" && kamal rollback --skip-hooks "$prev"; then
+kamal app stop --version "$VERSION" || echo "::error::could not stop $service"
+if snapshot_tool restore "$prev" && kamal rollback --skip-hooks "$prev" --version "$prev"; then
     echo "::error::rolled back; production is serving $prev on the databases as they were before the release"
 else
     echo "::error::ROLLBACK TO $prev FAILED; production is likely down"
