@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.5.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.5.0...v4.5.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **image-tag:** reject attestations made on self-hosted runners ([#129](https://github.com/Jubstaaa/deploy-actions/issues/129)) ([8891519](https://github.com/Jubstaaa/deploy-actions/commit/889151946fd295dca58d3ae6af7baf969e3912d7))
+
 ## [4.5.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.4.0...v4.5.0) (2026-12-07)
 
 
