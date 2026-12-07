@@ -1,13 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${IMAGE:?}" "${GITHUB_OUTPUT:?}"
+: "${IMAGE:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_OUTPUT:?}"
 
 tag=$(git rev-parse 'HEAD^{tree}')
-exists=false
-if docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
-    exists=true
+found=false
+digest=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''
+
+if [[ -n "$digest" ]]; then
+    sources=$(gh attestation verify "oci://$IMAGE@$digest" --repo "$GITHUB_REPOSITORY" --format json \
+        --jq '.[].verificationResult.signature.certificate.sourceRepositoryDigest' 2>/dev/null) || sources=''
+    for sha in $sources; do
+        [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+        if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)" == "$tag" ]]; then
+            found=true
+            break
+        fi
+    done
+    [[ "$found" == true ]] || echo "::warning::$IMAGE:$tag has no provenance attestation from a commit with this tree; building again"
 fi
-echo "tag=$tag" >>"$GITHUB_OUTPUT"
-echo "exists=$exists" >>"$GITHUB_OUTPUT"
-echo "$IMAGE:$tag exists: $exists"
+
+if [[ "$found" == true && -n "${PROMOTE_TO:-}" ]]; then
+    docker buildx imagetools create --tag "$IMAGE:$PROMOTE_TO" "$IMAGE@$digest"
+fi
+
+{
+    echo "tag=$tag"
+    echo "found=$found"
+    echo "digest=$([[ "$found" == true ]] && echo "$digest")"
+} >>"$GITHUB_OUTPUT"
+echo "$IMAGE:$tag verified: $found"
