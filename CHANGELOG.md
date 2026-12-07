@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.8.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.7.1...v4.8.0) (2026-12-07)
+
+
+### Features
+
+* **setup-hurl:** install a pinned Hurl for HTTP smoke tests ([#139](https://github.com/Jubstaaa/deploy-actions/issues/139)) ([5e79ca9](https://github.com/Jubstaaa/deploy-actions/commit/5e79ca922033825f44e4ddf9dbe9eb8493a2eeb4))
+
 ## [4.7.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.7.0...v4.7.1) (2026-12-07)
 
 
