@@ -88,3 +88,90 @@ setup() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"not the verified"* ]]
 }
+
+snapshots() {
+    echo 'service: app' >>config/deploy.yml
+    export SQLITE_DBS=/opt/app/data/main.db KEEP_SNAPSHOTS=3
+    export FAKE_KAMAL_CONFIG=':roles:\n- web\n:hosts:\n- droplet\n:primary_host: droplet\n'
+    export FAKE_SSH_OUTPUT=ghcr.io/owner/app:old
+}
+
+@test "without sqlite-dbs nothing touches the host" {
+    run "$script"
+    [ "$status" -eq 0 ]
+    ! grep -q '^ssh ' "$FAKE_LOG"
+}
+
+@test "a release snapshots under the running tag, deploys, then prunes" {
+    snapshots
+    run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx 'ssh -n -o UpdateHostKeys=no droplet docker ps --filter label=service=app --filter label=role=web --format {{.Image}}' "$FAKE_LOG"
+    snap=$(grep -n 'app-snapshot app snapshot old 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
+    dep=$(grep -n 'deploy --skip-push --version abc123' "$FAKE_LOG" | cut -d: -f1)
+    prune=$(grep -n 'app-snapshot app prune 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
+    [ "$snap" -lt "$dep" ] && [ "$dep" -lt "$prune" ]
+}
+
+@test "a failed release stops the app, restores the snapshot and rolls back" {
+    snapshots
+    FAKE_DEPLOY_FAIL=1 run "$script"
+    [ "$status" -eq 1 ]
+    stop=$(grep -n 'kamal:test app stop' "$FAKE_LOG" | cut -d: -f1)
+    restore=$(grep -n 'app-snapshot app restore old 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
+    back=$(grep -n 'kamal:test rollback --skip-hooks old' "$FAKE_LOG" | cut -d: -f1)
+    [ "$stop" -lt "$restore" ] && [ "$restore" -lt "$back" ]
+    [[ "$output" == *"rolled back"* ]]
+    ! grep -q 'app-snapshot app prune' "$FAKE_LOG"
+}
+
+@test "a failed restore does not start the old release on the migrated databases" {
+    snapshots
+    FAKE_DEPLOY_FAIL=1 FAKE_SSH_FAIL='app-snapshot app restore' run "$script"
+    [ "$status" -eq 1 ]
+    ! grep -q 'rollback' "$FAKE_LOG"
+    [[ "$output" == *"ROLLBACK TO old FAILED"* ]]
+}
+
+@test "a failed first Kamal release leaves the databases alone" {
+    snapshots
+    FAKE_SSH_OUTPUT= FAKE_DEPLOY_FAIL=1 run "$script"
+    [ "$status" -eq 1 ]
+    grep -q 'app-snapshot app snapshot initial 3' "$FAKE_LOG"
+    ! grep -q 'app-snapshot app restore' "$FAKE_LOG"
+    ! grep -q 'app stop' "$FAKE_LOG"
+}
+
+@test "a failed snapshot deploys nothing" {
+    snapshots
+    FAKE_SSH_FAIL='app-snapshot app snapshot' run "$script"
+    [ "$status" -eq 1 ]
+    ! grep -q 'deploy --skip-push' "$FAKE_LOG"
+}
+
+@test "restore-snapshot stops the app, restores that version's snapshot, then deploys it" {
+    snapshots
+    RESTORE_SNAPSHOT=true run "$script"
+    [ "$status" -eq 0 ]
+    stop=$(grep -n 'kamal:test app stop' "$FAKE_LOG" | cut -d: -f1)
+    restore=$(grep -n 'app-snapshot app restore abc123 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
+    dep=$(grep -n 'deploy --skip-push --version abc123' "$FAKE_LOG" | cut -d: -f1)
+    [ "$stop" -lt "$restore" ] && [ "$restore" -lt "$dep" ]
+    ! grep -q 'app-snapshot app snapshot' "$FAKE_LOG"
+}
+
+@test "snapshots on more than one host are refused" {
+    snapshots
+    FAKE_KAMAL_CONFIG=':hosts:\n- one\n- two\n:primary_host: one\n' run "$script"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"exactly one host"* ]]
+    ! grep -q '^ssh ' "$FAKE_LOG"
+}
+
+@test "restore-snapshot without sqlite-dbs and relative paths are refused" {
+    RESTORE_SNAPSHOT=true run "$script"
+    [ "$status" -eq 1 ]
+    SQLITE_DBS=data/main.db run "$script"
+    [ "$status" -eq 1 ]
+    [ ! -s "$FAKE_LOG" ]
+}

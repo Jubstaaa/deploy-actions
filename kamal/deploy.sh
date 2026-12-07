@@ -7,26 +7,91 @@ fail() {
 }
 
 : "${VERSION:?}" "${CONFIG_FILE:?}" "${KAMAL_IMAGE:?}" "${IMAGE:?}" "${IMAGE_DIGEST:?}"
+read -r -a dbs <<<"${SQLITE_DBS:-}" || true
+keep=${KEEP_SNAPSHOTS:-5}
+restore=${RESTORE_SNAPSHOT:-false}
 [[ -n "${KAMAL_REGISTRY_PASSWORD:-}" ]] || fail "registry-password is empty"
 [[ -f "$HOME/.ssh/config" ]] || fail "no ~/.ssh/config: run the ssh action first"
 [[ -f "$CONFIG_FILE" ]] || fail "no Kamal config at $CONFIG_FILE"
 [[ -f .kamal/secrets ]] || fail "no .kamal/secrets: it must hold KAMAL_REGISTRY_PASSWORD=\$KAMAL_REGISTRY_PASSWORD"
 grep -q 'KAMAL_HOOKS_PATH' "$CONFIG_FILE" ||
     fail "$CONFIG_FILE must set hooks_path: <%= ENV.fetch(\"KAMAL_HOOKS_PATH\", \".kamal/hooks\") %> so the digest check runs"
+[[ "$keep" =~ ^[1-9][0-9]*$ ]] || fail "keep-snapshots must be a whole number of at least 1, got '$keep'"
+[[ "$restore" == true || "$restore" == false ]] || fail "restore-snapshot must be true or false"
+for db in "${dbs[@]}"; do
+    [[ "$db" =~ ^/[A-Za-z0-9._/-]+$ && "$db" != *..* ]] || fail "sqlite-dbs entry '$db' must be an absolute path"
+done
+[[ "$restore" == false || ${#dbs[@]} -gt 0 ]] || fail "restore-snapshot needs sqlite-dbs"
 
 hooks=$(cd "$(dirname "$0")/hooks" && pwd)
 
-exec docker run --rm \
-    --user "$(id -u):$(id -g)" \
-    --volume /etc/passwd:/etc/passwd:ro \
-    --volume /etc/group:/etc/group:ro \
-    --env KAMAL_REGISTRY_PASSWORD \
-    --env HOME \
-    --env KAMAL_HOOKS_PATH=/kamal-hooks \
-    --env KAMAL_IMAGE_NAME="$IMAGE" \
-    --env KAMAL_IMAGE_DIGEST="$IMAGE_DIGEST" \
-    --volume "$HOME/.ssh:$HOME/.ssh:ro" \
-    --volume "$hooks:/kamal-hooks:ro" \
-    --volume "$PWD:/workdir" \
-    "$KAMAL_IMAGE" \
-    deploy --skip-push --version "$VERSION" --config-file "$CONFIG_FILE"
+kamal() {
+    docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        --volume /etc/passwd:/etc/passwd:ro \
+        --volume /etc/group:/etc/group:ro \
+        --env KAMAL_REGISTRY_PASSWORD \
+        --env HOME \
+        --env KAMAL_HOOKS_PATH=/kamal-hooks \
+        --env KAMAL_IMAGE_NAME="$IMAGE" \
+        --env KAMAL_IMAGE_DIGEST="$IMAGE_DIGEST" \
+        --volume "$HOME/.ssh:$HOME/.ssh:ro" \
+        --volume "$hooks:/kamal-hooks:ro" \
+        --volume "$PWD:/workdir" \
+        "$KAMAL_IMAGE" \
+        "$@" --config-file "$CONFIG_FILE"
+}
+
+deploy() {
+    kamal deploy --skip-push --version "$VERSION"
+}
+
+if ((${#dbs[@]} == 0)); then
+    deploy
+    exit 0
+fi
+
+service=$(sed -n 's/^service: *//p' "$CONFIG_FILE" | tail -n 1)
+[[ "$service" =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "could not read the service name from $CONFIG_FILE"
+hosts=$(kamal config | awk '/^:hosts:/{f=1;next} /^:/{f=0} f && /^- /{print $2}')
+[[ -n "$hosts" && $(wc -l <<<"$hosts") -eq 1 ]] || fail "SQLite snapshots need exactly one host, got: ${hosts//$'\n'/ }"
+host=$hosts
+
+on_host() {
+    ssh -n -o UpdateHostKeys=no "$host" "$@"
+}
+
+snapshot_tool() {
+    on_host sudo -n /usr/local/bin/app-snapshot "$service" "$@" "$keep" "${dbs[@]}"
+}
+
+if [[ "$restore" == true ]]; then
+    echo "stopping $service to restore the snapshot taken while $VERSION ran"
+    kamal app stop
+    snapshot_tool restore "$VERSION" || fail "the restore failed; $service is stopped, redeploy to start it"
+    deploy
+    exit 0
+fi
+
+running=$(on_host docker ps --filter "label=service=$service" --filter label=role=web --format '{{.Image}}' | head -n 1)
+prev=${running##*:}
+[[ -z "$prev" || "$prev" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || fail "the running image '$running' has no usable tag"
+snapshot_tool snapshot "${prev:-initial}" || fail "could not snapshot the databases; nothing was deployed"
+
+if deploy; then
+    snapshot_tool prune || echo "::warning::could not prune old snapshots"
+    exit 0
+fi
+
+if [[ -z "$prev" ]]; then
+    echo "::error::$VERSION failed and no Kamal release ran before it; the databases were not restored"
+    exit 1
+fi
+echo "::error::$VERSION failed; stopping $service, restoring the snapshot and starting $prev"
+kamal app stop || echo "::error::could not stop $service"
+if snapshot_tool restore "$prev" && kamal rollback --skip-hooks "$prev"; then
+    echo "::error::rolled back; production is serving $prev on the databases as they were before the release"
+else
+    echo "::error::ROLLBACK TO $prev FAILED; production is likely down"
+fi
+exit 1
