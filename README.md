@@ -12,9 +12,11 @@ flowchart LR
     main[Push to main] --> rp[release-please]
     main --> deploy[Deploy job]
     deploy --> compose[compose]
+    deploy --> kamal[kamal]
     deploy --> static[static]
     deploy --> cf[cloudflare]
     compose & static -->|forced command over ssh| host[Droplet, webgooh-stacks]
+    kamal -->|ssh as deploy, Docker| host
     cf --> workers[Cloudflare Workers]
     deploy --> smoke[playwright-smoke]
     sync[sync/] -->|files-sync-action| repos[Every repository]
@@ -110,6 +112,30 @@ Releases one image tag through the host's `deploy-app <app>` forced command. The
 
 With `image-digest` the host refuses a container that does not run that exact image, so a tag re-pushed after the test cannot ship. To roll back, re-run the deploy with an older SHA as `tag`, adding `restore-snapshot: true` when that release cannot run on the current schema.
 
+### `image-tag` and `kamal`
+
+Build once, deploy what was tested. `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`) and reports whether the registry already has it. The pull request builds, scans and pushes that tag; a squash merge of an up-to-date branch has the same tree, so main finds the image and skips the build. Main builds only when the tree is new, for example after a merge of a branch that was behind. Images need the label `service=<kamal service>`, which Kamal checks.
+
+```yaml
+- id: image
+  uses: Jubstaaa/deploy-actions/image-tag@<sha>
+  with:
+    image: ghcr.io/me/myapp
+```
+
+`kamal` deploys that tag with the official Kamal image (`kamal deploy --skip-push --version <tag>`), pinned by digest. The repository keeps `config/deploy.yml` and `.kamal/secrets` (`KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD`). The `ssh` action runs first and pins the host key; `deploy.yml` lists its alias under `servers` with `ssh: {user: deploy, config: true}`, because Kamal otherwise connects as root.
+
+```yaml
+- uses: Jubstaaa/deploy-actions/kamal@<sha>
+  with:
+    version: ${{ needs.image.outputs.tag }}
+    registry-password: ${{ secrets.GITHUB_TOKEN }}
+```
+
+Kamal starts the new container next to the old one and moves kamal-proxy to it once its health check passes; a container that never becomes healthy is removed and the old one keeps serving. To roll back, deploy an older tag. On the droplet, kamal-proxy listens on `127.0.0.1:3100` behind Caddy, so every app's `proxy.run` is the same (`bind_ips: [127.0.0.1]`, `http_port: 3100`, `https_port: 3143`, `ssl: false`, `forward_headers: true`). App secrets stay on the host: `servers.<role>.options.env-file` points at the `.env` infisical-agent renders, readable by the `deploy` user.
+
+The `deploy` user is in the docker group, which is root on the host in practice: unlike the forced commands of `compose` and `static`, a leaked key is a root shell. Keep the key in an environment restricted to `main`.
+
 ### `static`
 
 Atomic releases for a static site through the host's `deploy-site <site>` forced command. It checks for a non-empty `index.html`, uploads with `rsync --checksum --link-dest` (by content, since every build rewrites mtimes) into a release directory confined by `rrsync`, switches the served path with an atomic rename and, with `health-url`, switches back if the site stops answering. The host keeps the newest five releases.
@@ -163,7 +189,7 @@ A repository appears in exactly one pattern, the one listing every file it recei
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts against fake `docker` and `ssh`, real `sqlite3` and a temporary sites root (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts and the `kamal` and `image-tag` scripts against fake `docker` and `ssh`, real `sqlite3` and a temporary sites root (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
 
 ## License
 

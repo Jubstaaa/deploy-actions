@@ -1,0 +1,42 @@
+name: Kamal deploy of a prebuilt image
+description: >-
+    Deploys an image that CI already built and pushed with Kamal 2 (kamal deploy
+    --skip-push), so the release runs exactly what was tested. Kamal boots the new
+    container next to the old one, switches kamal-proxy to it once its health check
+    passes, then stops the old one; a failed boot leaves the old one serving. The
+    repository holds config/deploy.yml and .kamal/secrets with
+    KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD. Expects the `ssh` action to
+    have set up the host alias that deploy.yml lists under servers.
+inputs:
+    version:
+        description: Image tag to deploy, normally the tag the image-tag action returned.
+        required: true
+    registry-password:
+        description: Registry token the host pulls with (GITHUB_TOKEN with packages:read).
+        required: true
+    config-file:
+        description: Kamal config file.
+        required: false
+        default: config/deploy.yml
+    kamal-image:
+        description: Kamal image, pinned by digest.
+        required: false
+        default: ghcr.io/basecamp/kamal:v2.12.0@sha256:7b5be276aa17bbe122887f6a1ff12865f4848111989699b9786083be95d98415
+runs:
+    using: composite
+    steps:
+        - name: Check inputs
+          shell: bash
+          env:
+              VERSION: ${{ inputs.version }}
+          run: |
+              source "$GITHUB_ACTION_PATH/../lib/validate.sh"
+              require_name version "$VERSION"
+        - name: Deploy
+          shell: bash
+          env:
+              VERSION: ${{ inputs.version }}
+              CONFIG_FILE: ${{ inputs.config-file }}
+              KAMAL_IMAGE: ${{ inputs.kamal-image }}
+              KAMAL_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+          run: '"$GITHUB_ACTION_PATH/deploy.sh"'
