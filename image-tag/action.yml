@@ -1,0 +1,26 @@
+name: Build-once image tag
+description: >-
+    Names an image by the git tree of the checkout and says whether that image is
+    already in the registry. A squash merge of an up-to-date pull request has the
+    same tree as its head, so the image the pull request built and tested is the one
+    main deploys, and main builds only when the tree is new. Needs a checkout and a
+    registry login on the runner.
+inputs:
+    image:
+        description: Image name without tag, e.g. ghcr.io/owner/app.
+        required: true
+outputs:
+    tag:
+        description: The tree hash, used as the image tag.
+        value: ${{ steps.tag.outputs.tag }}
+    exists:
+        description: true when image:tag is already in the registry.
+        value: ${{ steps.tag.outputs.exists }}
+runs:
+    using: composite
+    steps:
+        - id: tag
+          shell: bash
+          env:
+              IMAGE: ${{ inputs.image }}
+          run: '"$GITHUB_ACTION_PATH/tag.sh"'
