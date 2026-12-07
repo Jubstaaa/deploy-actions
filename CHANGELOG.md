@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.5.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.4.0...v4.5.0) (2026-12-07)
+
+
+### Features
+
+* add kamal and image-tag actions for build-once Kamal deploys ([#126](https://github.com/Jubstaaa/deploy-actions/issues/126)) ([5f1d741](https://github.com/Jubstaaa/deploy-actions/commit/5f1d7416314805558f7d70ca8a04d8c737c87b7f))
+
+
+### Bug Fixes
+
+* **image-tag:** trust a reused image only through its provenance attestation ([#128](https://github.com/Jubstaaa/deploy-actions/issues/128)) ([c7bccc5](https://github.com/Jubstaaa/deploy-actions/commit/c7bccc5dbaecb119cedbd38aff016a736ee070d9))
+
 ## [4.4.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.3.1...v4.4.0) (2026-12-07)
 
 
