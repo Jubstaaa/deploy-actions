@@ -128,14 +128,29 @@ Build once, deploy what was tested. `image-tag` names the image by the checkout'
 
 The pull-request job needs `packages: write`, `id-token: write` and `attestations: write`; the main job `packages: write` and `attestations: read`.
 
-Pull-request runs can write to the image's package, so any tag there, an old main SHA included, could be re-pushed by a hostile step. A rollback therefore checks out the requested commit, refuses one that is not on main, and runs `image-tag` with `tag: <that SHA>`: the image must be attested from a commit with that commit's tree. Kamal pulls by tag right after; it cannot pin digests.
+Pull-request runs can write to the image's package, so any tag there, an old main SHA included, could be re-pushed by a hostile step. The deploy job therefore checks out the commit it deploys, refuses a rollback commit that is not on main, and runs `image-tag` with `tag: <that SHA>`: the image must be attested from a commit with that commit's tree, and `kamal` gets the verified digest.
 
-`kamal` deploys that tag with the official Kamal image (`kamal deploy --skip-push --version <tag>`), pinned by digest. The repository keeps `config/deploy.yml` and `.kamal/secrets` (`KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD`). The `ssh` action runs first and pins the host key; `deploy.yml` lists its alias under `servers` with `ssh: {user: deploy, config: true}`, because Kamal otherwise connects as root.
+`kamal` deploys a verified tag with the official Kamal image (`kamal deploy --skip-push --version <tag>`), pinned by digest. The repository keeps `config/deploy.yml` and `.kamal/secrets` (`KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD`). The `ssh` action runs first and pins the host key; `deploy.yml` lists its alias under `servers` with `ssh: {user: deploy, config: true}`, because Kamal otherwise connects as root. Kamal runs as the runner's user, so OpenSSH accepts the mounted config.
+
+Kamal pulls by tag and cannot pin a digest, so the action brings its own `pre-deploy` hook. Kamal runs it after every host has pulled the image and before anything boots; it fails the deploy unless each host's image is the digest `image-tag` verified. A tag re-pushed between the check and the pull therefore never runs. `deploy.yml` must use the action's hooks; the action refuses a config without that line:
 
 ```yaml
+hooks_path: <%= ENV.fetch("KAMAL_HOOKS_PATH", ".kamal/hooks") %>
+```
+
+```yaml
+- id: verified
+  uses: Jubstaaa/deploy-actions/image-tag@<sha>
+  with:
+    image: ghcr.io/me/myapp
+    tag: ${{ github.sha }}
+  env:
+    GH_TOKEN: ${{ github.token }}
 - uses: Jubstaaa/deploy-actions/kamal@<sha>
   with:
     version: ${{ github.sha }}
+    image: ghcr.io/me/myapp
+    image-digest: ${{ steps.verified.outputs.digest }}
     registry-password: ${{ secrets.GITHUB_TOKEN }}
 ```
 
