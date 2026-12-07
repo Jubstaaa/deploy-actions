@@ -25,7 +25,7 @@ setup() {
     grep -qx "found=true" "$GITHUB_OUTPUT"
     grep -qx "digest=$digest" "$GITHUB_OUTPUT"
     grep -q "<attestation> <verify> <oci://$IMAGE@$digest> <--repo> <owner/app> <--deny-self-hosted-runners>" "$FAKE_LOG"
-    grep -qx "docker buildx imagetools create --tag $IMAGE:main-sha $IMAGE@$digest" "$FAKE_LOG"
+    grep -qx "skopeo copy --quiet --all --preserve-digests docker://$IMAGE@$digest docker://$IMAGE:main-sha" "$FAKE_LOG"
 }
 
 @test "a missing image is built" {
@@ -40,7 +40,7 @@ setup() {
     [ "$status" -eq 0 ]
     grep -qx "found=false" "$GITHUB_OUTPUT"
     grep -qx "digest=" "$GITHUB_OUTPUT"
-    ! grep -q "imagetools create" "$FAKE_LOG"
+    ! grep -q "skopeo copy" "$FAKE_LOG"
     [[ "$output" == *"has no provenance attestation"* ]]
 }
 
@@ -48,13 +48,13 @@ setup() {
     FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head PROMOTE_TO=main-sha run "$script"
     [ "$status" -eq 0 ]
     grep -qx "found=false" "$GITHUB_OUTPUT"
-    ! grep -q "imagetools create" "$FAKE_LOG"
+    ! grep -q "skopeo copy" "$FAKE_LOG"
 }
 
 @test "without promote-to nothing is tagged" {
     FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree run "$script"
     grep -qx "found=true" "$GITHUB_OUTPUT"
-    ! grep -q "imagetools create" "$FAKE_LOG"
+    ! grep -q "skopeo copy" "$FAKE_LOG"
 }
 
 @test "a squash of the same content gets the same tag" {

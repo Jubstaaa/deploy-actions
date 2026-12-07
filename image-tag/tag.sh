@@ -22,7 +22,7 @@ if [[ -n "$digest" ]]; then
 fi
 
 if [[ "$found" == true && -n "${PROMOTE_TO:-}" ]]; then
-    docker buildx imagetools create --tag "$IMAGE:$PROMOTE_TO" "$IMAGE@$digest"
+    skopeo copy --quiet --all --preserve-digests "docker://$IMAGE@$digest" "docker://$IMAGE:$PROMOTE_TO"
 fi
 
 {
