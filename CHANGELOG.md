@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.7.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.7.0...v4.7.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **image-tag:** promote without changing the image digest ([#136](https://github.com/Jubstaaa/deploy-actions/issues/136)) ([cd7f840](https://github.com/Jubstaaa/deploy-actions/commit/cd7f840194291dd39a2467ef827468ca8a65b32b))
+
 ## [4.7.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.6.0...v4.7.0) (2026-12-07)
 
 
