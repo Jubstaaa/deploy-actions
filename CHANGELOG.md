@@ -14,6 +14,14 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.6.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.5.1...v4.6.0) (2026-12-07)
+
+
+### Features
+
+* **image-tag:** verify a given tag, for rollbacks ([#131](https://github.com/Jubstaaa/deploy-actions/issues/131)) ([16db8e6](https://github.com/Jubstaaa/deploy-actions/commit/16db8e6c1a45533b4b1c4ad401801b022abc8f61))
+* **kamal:** refuse to boot an image whose digest is not the verified one ([#133](https://github.com/Jubstaaa/deploy-actions/issues/133)) ([836722b](https://github.com/Jubstaaa/deploy-actions/commit/836722bc57c73e3b09155b1c70b8dd806f755eeb))
+
 ## [4.5.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.5.0...v4.5.1) (2026-12-07)
 
 
