@@ -12,13 +12,20 @@ inputs:
     image:
         description: Image name without tag, e.g. ghcr.io/owner/app.
         required: true
+    tag:
+        description: >-
+            Tag to look up instead of the tree hash, e.g. the commit SHA a rollback asks
+            for (check out that commit first). The image still has to be attested from a
+            commit with the checkout's tree, so a re-pushed tag is refused.
+        required: false
+        default: ""
     promote-to:
         description: Tag to give a verified image, normally github.sha on main; empty tags nothing.
         required: false
         default: ""
 outputs:
     tag:
-        description: The tree hash, the tag a pull request pushes its build under.
+        description: The tag looked up, the tree hash unless tag was given; a pull request pushes its build under it.
         value: ${{ steps.tag.outputs.tag }}
     found:
         description: true when a verified image of this tree exists (and was promoted).
@@ -32,13 +39,16 @@ runs:
         - name: Check inputs
           shell: bash
           env:
+              TAG: ${{ inputs.tag }}
               PROMOTE_TO: ${{ inputs.promote-to }}
           run: |
               source "$GITHUB_ACTION_PATH/../lib/validate.sh"
+              [[ -z "$TAG" ]] || require_name tag "$TAG"
               [[ -z "$PROMOTE_TO" ]] || require_name promote-to "$PROMOTE_TO"
         - id: tag
           shell: bash
           env:
               IMAGE: ${{ inputs.image }}
+              TAG: ${{ inputs.tag }}
               PROMOTE_TO: ${{ inputs.promote-to }}
           run: '"$GITHUB_ACTION_PATH/tag.sh"'

@@ -41,7 +41,7 @@ setup() {
     grep -qx "found=false" "$GITHUB_OUTPUT"
     grep -qx "digest=" "$GITHUB_OUTPUT"
     ! grep -q "imagetools create" "$FAKE_LOG"
-    [[ "$output" == *"building again"* ]]
+    [[ "$output" == *"has no provenance attestation"* ]]
 }
 
 @test "an image attested from a commit with another tree is not trusted" {
@@ -66,4 +66,18 @@ setup() {
     git -c user.name=t -c user.email=t@example.com merge -q --squash feature
     git -c user.name=t -c user.email=t@example.com commit -qm squashed
     [ "$(git rev-parse 'HEAD^{tree}')" = "$head_tree" ]
+}
+
+@test "a given tag is looked up and still checked against the checkout's tree" {
+    sha=$(git rev-parse HEAD)
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree TAG=$sha run "$script"
+    grep -qx "tag=$sha" "$GITHUB_OUTPUT"
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    grep -qx "docker buildx imagetools inspect $IMAGE:$sha --format {{json .Manifest}}" "$FAKE_LOG"
+}
+
+@test "a re-pushed tag attested from another tree is refused" {
+    sha=$(git rev-parse HEAD)
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$(printf 'c%.0s' {1..40}) TAG=$sha run "$script"
+    grep -qx "found=false" "$GITHUB_OUTPUT"
 }

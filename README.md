@@ -128,6 +128,8 @@ Build once, deploy what was tested. `image-tag` names the image by the checkout'
 
 The pull-request job needs `packages: write`, `id-token: write` and `attestations: write`; the main job `packages: write` and `attestations: read`.
 
+Pull-request runs can write to the image's package, so any tag there, an old main SHA included, could be re-pushed by a hostile step. A rollback therefore checks out the requested commit, refuses one that is not on main, and runs `image-tag` with `tag: <that SHA>`: the image must be attested from a commit with that commit's tree. Kamal pulls by tag right after; it cannot pin digests.
+
 `kamal` deploys that tag with the official Kamal image (`kamal deploy --skip-push --version <tag>`), pinned by digest. The repository keeps `config/deploy.yml` and `.kamal/secrets` (`KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD`). The `ssh` action runs first and pins the host key; `deploy.yml` lists its alias under `servers` with `ssh: {user: deploy, config: true}`, because Kamal otherwise connects as root.
 
 ```yaml

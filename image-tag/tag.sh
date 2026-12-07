@@ -3,7 +3,8 @@ set -euo pipefail
 
 : "${IMAGE:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_OUTPUT:?}"
 
-tag=$(git rev-parse 'HEAD^{tree}')
+tree=$(git rev-parse 'HEAD^{tree}')
+tag=${TAG:-$tree}
 found=false
 digest=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''
 
@@ -12,12 +13,12 @@ if [[ -n "$digest" ]]; then
         --jq '.[].verificationResult.signature.certificate.sourceRepositoryDigest' 2>/dev/null) || sources=''
     for sha in $sources; do
         [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
-        if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)" == "$tag" ]]; then
+        if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)" == "$tree" ]]; then
             found=true
             break
         fi
     done
-    [[ "$found" == true ]] || echo "::warning::$IMAGE:$tag has no provenance attestation from a commit with this tree; building again"
+    [[ "$found" == true ]] || echo "::warning::$IMAGE:$tag has no provenance attestation from a commit with the tree $tree"
 fi
 
 if [[ "$found" == true && -n "${PROMOTE_TO:-}" ]]; then
