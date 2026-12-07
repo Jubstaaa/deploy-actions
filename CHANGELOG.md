@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.7.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.6.0...v4.7.0) (2026-12-07)
+
+
+### Features
+
+* **kamal:** snapshot SQLite databases and roll back with them ([#134](https://github.com/Jubstaaa/deploy-actions/issues/134)) ([9a114a6](https://github.com/Jubstaaa/deploy-actions/commit/9a114a6fd80abbb369722dd75bba55fcc7f65ff2))
+
 ## [4.6.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.5.1...v4.6.0) (2026-12-07)
 
 
