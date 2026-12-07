@@ -1,0 +1,15 @@
+name: Set up Hurl
+description: >-
+    Installs Hurl from the runner's Ubuntu archive, for declarative HTTP smoke
+    tests of an image started in the same job. The upstream Linux binaries need
+    libxml2.so.2, which Ubuntu 26.04 no longer ships
+    (https://github.com/Orange-OpenSource/hurl/issues/5426).
+runs:
+    using: composite
+    steps:
+        - name: Install Hurl from the Ubuntu archive
+          shell: bash
+          run: |
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq --no-install-recommends hurl
+              hurl --version

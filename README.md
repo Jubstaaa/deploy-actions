@@ -194,9 +194,9 @@ Opens and merges the release pull request from the conventional commits on `main
 
 It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the synced workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`.
 
-### `setup-alint`, `setup-runtime`, `run-script`
+### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`
 
-Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
+Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
 
 ### Synced files
 

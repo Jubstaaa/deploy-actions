@@ -222,6 +222,22 @@ jobs:
                   alint --version
                   test -s "$CONFIG"
 
+    setup-hurl:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-hurl
+            - name: A passing file passes and a failing file fails
+              working-directory: test/fixtures/hurl
+              run: |
+                  python3 -m http.server 8765 --bind 127.0.0.1 &
+                  curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:8765/index.html
+                  hurl --test --variable base=http://127.0.0.1:8765 pass.hurl
+                  if hurl --test --variable base=http://127.0.0.1:8765 fail.hurl; then exit 1; fi
+
     setup-runtime:
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -365,7 +381,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-build-per-page, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-runtime, sourcemaps]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-build-per-page, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime, sourcemaps]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
