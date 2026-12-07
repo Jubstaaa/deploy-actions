@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Stand-in for ssh: records the host, the remote command and what arrived on stdin,
-# and prints FAKE_SSH_OUTPUT (for prepare).
+# and prints FAKE_SSH_OUTPUT (for prepare); a command containing FAKE_SSH_FAIL fails.
 host="$1"
 shift
 printf 'ssh %s %s\n' "$host" "$*" >>"${FAKE_LOG:?}"
 stdin=$(cat)
 [[ -z "$stdin" ]] || printf 'stdin %s\n' "${stdin//$'\n'/|}" >>"$FAKE_LOG"
 printf '%s' "${FAKE_SSH_OUTPUT:-}"
+[[ -z "${FAKE_SSH_FAIL:-}" || "$*" != *"$FAKE_SSH_FAIL"* ]] || exit 1

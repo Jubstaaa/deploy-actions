@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stand-in for docker: records the call. `buildx imagetools inspect` prints the
-# manifest digest FAKE_IMAGE_DIGEST, or fails when it is empty.
+# manifest digest FAKE_IMAGE_DIGEST, or fails when it is empty. For Kamal,
+# `config` prints FAKE_KAMAL_CONFIG and `deploy` fails when FAKE_DEPLOY_FAIL is set.
 printf 'docker %s\n' "$*" >>"${FAKE_LOG:?}"
 if [[ "$1 $2 $3" == "buildx imagetools inspect" ]]; then
     [[ -n "${FAKE_IMAGE_DIGEST:-}" ]] || exit 1
@@ -8,3 +9,7 @@ if [[ "$1 $2 $3" == "buildx imagetools inspect" ]]; then
     exit 0
 fi
 printf 'env KAMAL_REGISTRY_PASSWORD=%s\n' "${KAMAL_REGISTRY_PASSWORD:-}" >>"$FAKE_LOG"
+case " $* " in
+*" config --version "*) printf '%b' "${FAKE_KAMAL_CONFIG:-}" ;;
+*" deploy --skip-push "*) [[ -z "${FAKE_DEPLOY_FAIL:-}" ]] || exit 1 ;;
+esac

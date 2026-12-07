@@ -22,6 +22,25 @@ inputs:
     registry-password:
         description: Registry token the host pulls with (GITHUB_TOKEN with packages:read).
         required: true
+    sqlite-dbs:
+        description: >-
+            Space-separated host paths of SQLite databases the app writes. Each release then snapshots them
+            under the running version before it deploys, prunes old snapshots after a healthy release, and on a
+            failed release stops the app, restores the snapshot and rolls back, because the new version may
+            have migrated them. Needs exactly one host with /usr/local/bin/app-snapshot (webgooh-stacks) that
+            the SSH user may run with sudo -n.
+        required: false
+        default: ''
+    keep-snapshots:
+        description: Snapshots kept per database.
+        required: false
+        default: '5'
+    restore-snapshot:
+        description: >-
+            Rollback only: stop the app, put back the newest snapshot taken while `version` was running,
+            discarding every write since, then deploy `version`.
+        required: false
+        default: 'false'
     config-file:
         description: Kamal config file.
         required: false
@@ -52,4 +71,7 @@ runs:
               IMAGE_DIGEST: ${{ inputs.image-digest }}
               KAMAL_IMAGE: ${{ inputs.kamal-image }}
               KAMAL_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+              SQLITE_DBS: ${{ inputs.sqlite-dbs }}
+              KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
+              RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
           run: '"$GITHUB_ACTION_PATH/deploy.sh"'
