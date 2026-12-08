@@ -1,0 +1,49 @@
+name: EAS build
+description: >-
+    Starts an EAS Build of an Expo app and, by default, submits it to the store
+    when it finishes (App Store Connect TestFlight for iOS). The build runs on
+    Expo's servers with --no-wait, so the job ends once EAS has queued it; EAS
+    emails the account when a build or submission fails. Signing credentials and
+    the App Store Connect API key live in EAS (eas credentials). The calling job
+    checks out the repository and installs its dependencies first.
+inputs:
+    expo-token:
+        description: Expo access token of a robot or personal account, normally the EXPO_TOKEN secret.
+        required: true
+    working-directory:
+        description: Directory of the Expo app, the one that holds eas.json.
+        required: false
+        default: .
+    platform:
+        description: ios, android or all.
+        required: false
+        default: ios
+    profile:
+        description: Build profile in eas.json.
+        required: false
+        default: production
+    auto-submit:
+        description: Submit the build with the submit profile of the same name once it finishes.
+        required: false
+        default: 'true'
+    eas-version:
+        description: EAS CLI version to install.
+        required: false
+        default: latest
+runs:
+    using: composite
+    steps:
+        - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+          with:
+              eas-version: ${{ inputs.eas-version }}
+              packager: npm
+              token: ${{ inputs.expo-token }}
+        - name: Start the build
+          shell: bash
+          working-directory: ${{ inputs.working-directory }}
+          env:
+              EXPO_TOKEN: ${{ inputs.expo-token }}
+              PLATFORM: ${{ inputs.platform }}
+              PROFILE: ${{ inputs.profile }}
+              AUTO_SUBMIT: ${{ inputs.auto-submit }}
+          run: ${{ github.action_path }}/build.sh

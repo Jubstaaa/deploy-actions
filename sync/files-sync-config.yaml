@@ -25,6 +25,7 @@ patterns:
       repositories:
           - Jubstaaa/font-mapper
           - Jubstaaa/hono-telescope
+          - Jubstaaa/pixel-guess
           - Jubstaaa/standup-mr
           - Jubstaaa/tailwind-hitslop
           - Jubstaaa/x-dm-export
@@ -61,7 +62,6 @@ patterns:
           - Jubstaaa/deploy-actions
           - Jubstaaa/ec-bot
           - Jubstaaa/glitchtip
-          - Jubstaaa/pixel-guess
           - Jubstaaa/portfolio
           - Jubstaaa/protect-main
           - Jubstaaa/skills
