@@ -67,7 +67,7 @@ Fails a pull request whose title is not a Conventional Commit. It reports `title
 
 ### `lighthouse` (reusable workflow)
 
-Lighthouse CI for a public site in one job: it installs and builds once, then the project's `lighthouse` script runs `lhci autorun`, which audits every URL of `ci.collect.url` in the project's `lighthouserc.json` and applies its assertions:
+Lighthouse CI for a public site in one job: it installs and builds once, then runs the project's `lighthouse` script (`lhci autorun`) with `--collect.url` for every URL of `ci.collect.url` in `config` (`lighthouserc.json`); lhci audits them in turn and applies the config's assertions:
 
 ```yaml
 jobs:

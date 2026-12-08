@@ -20,7 +20,7 @@ on:
                 type: string
                 default: .
             config:
-                description: 'Lighthouse CI config in app-directory, checked for a ci.collect.url list. lhci audits every listed page in one job; its assertions decide pass or fail.'
+                description: 'Lighthouse CI config in app-directory. Its ci.collect.url list sets the pages, all audited in one job; its assertions decide pass or fail.'
                 type: string
                 default: lighthouserc.json
             build-script:
@@ -32,7 +32,7 @@ on:
                 type: string
                 default: ''
             script:
-                description: 'Script in app-directory that runs lhci autorun (it starts the server named in the config and audits every ci.collect.url).'
+                description: 'Script in app-directory that runs lhci autorun (it starts the server named in the config). The job appends --collect.url=<page> for every page of config.'
                 type: string
                 default: lighthouse
             env:
@@ -61,10 +61,13 @@ jobs:
                   path: .deploy-actions
                   persist-credentials: false
             - name: Pages
+              id: urls
               env:
                   CONFIG: ${{ inputs.app-directory }}/${{ inputs.config }}
               run: |
-                  jq -e '(.ci.collect.url // []) | length > 0' "$CONFIG" > /dev/null || { echo "::error::$CONFIG has no ci.collect.url list"; exit 1; }
+                  urls=$(jq -r '(.ci.collect.url // [])[]' "$CONFIG")
+                  [ -n "$urls" ] || { echo "::error::$CONFIG has no ci.collect.url list"; exit 1; }
+                  { echo 'urls<<EOF'; echo "$urls"; echo EOF; } >> "$GITHUB_OUTPUT"
             - id: runtime
               uses: ./.deploy-actions/setup-runtime
               with:
@@ -82,8 +85,17 @@ jobs:
               working-directory: ${{ inputs.app-directory }}
               env:
                   RUN: ${{ steps.runtime.outputs.run }}
+                  RUNTIME: ${{ inputs.runtime }}
                   SCRIPT: ${{ inputs.script }}
-              run: $RUN "$SCRIPT"
+                  URLS: ${{ steps.urls.outputs.urls }}
+              run: |
+                  args=()
+                  while IFS= read -r url; do args+=("--collect.url=$url"); done <<< "$URLS"
+                  if [ "$RUNTIME" = node ]; then
+                      $RUN "$SCRIPT" -- "${args[@]}"
+                  else
+                      $RUN "$SCRIPT" "${args[@]}"
+                  fi
             - if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:

@@ -151,9 +151,9 @@ jobs:
                   runtime: ${{ inputs.runtime }}
                   node-version-file: ${{ inputs.node-version-file }}
                   working-directory: ${{ inputs.working-directory }}
-            - name: Remove the deploy-actions checkout before the repository checks
+            - name: Move the deploy-actions checkout out of the repository before the checks
               working-directory: .
-              run: rm -rf .deploy-actions
+              run: mv .deploy-actions "$RUNNER_TEMP/deploy-actions"
 
             - name: Restore the Turbo cache
               if: inputs.turbo-cache && hashFiles(format('{0}/turbo.json', inputs.working-directory)) != ''
@@ -319,3 +319,7 @@ jobs:
                   docker run --rm -v "$PWD:/repo" \
                       -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
                       "$GITLEAKS" git /repo --redact --no-banner --log-opts="$range"
+            - name: Put the deploy-actions checkout back for the post steps of setup-runtime
+              if: always()
+              working-directory: .
+              run: '[ ! -d "$RUNNER_TEMP/deploy-actions" ] || mv "$RUNNER_TEMP/deploy-actions" .deploy-actions'
