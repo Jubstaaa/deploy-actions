@@ -1,16 +1,25 @@
 import { createServer } from 'node:http';
 
-const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Header fixture</title></head><body><main><h1>Header fixture</h1></main></body></html>';
+const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Header fixture</title></head><body><main><h1>Header fixture</h1></main></body></html>';
 let otherOriginSawHeader = false;
 
 const cloudflareScript = '<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;window.__CF$cv$params={r:"x",t:"y"};var d=b.createElement("script");d.src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"}})();</script>';
 const otherScript = '<script>document.title = "changed";</script>';
 const strictPage = (scripts) =>
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CSP fixture</title></head><body><main><h1>CSP fixture</h1></main>${scripts}</body></html>`;
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CSP fixture</title></head><body><main><h1>CSP fixture</h1></main>${scripts}</body></html>`;
 const strictPages = {
     '/csp-cloudflare': strictPage(cloudflareScript),
     '/csp-other': strictPage(otherScript),
     '/csp-both': strictPage(cloudflareScript + otherScript),
+};
+const plainPage = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smoke fixture</title></head><body>${body}</body></html>`;
+const checkPages = {
+    '/links-ok': plainPage('<main><h1>Links</h1><a href="/links-target">ok</a> <a href="/links-target#part">same</a> <a href="http://127.0.0.1:8788/">other origin</a></main>'),
+    '/links-target': plainPage('<main><h1>Target</h1></main>'),
+    '/links-broken': plainPage('<main><h1>Links</h1><a href="/Other/Thing">missing</a></main>'),
+    '/wide': plainPage('<main><h1>Wide</h1><div style="width: 2000px">wide</div></main>'),
+    '/no-heading': plainPage('<div>No landmark and no heading</div>'),
+    '/known-noise': plainPage("<main><h1>Noise</h1></main><script>console.error('known third-party noise')</script>"),
 };
 const statusScripts = {
     '/status-401': "fetch('/Users/Profile');fetch('/Users/Profile');",
@@ -26,6 +35,11 @@ createServer((request, response) => {
     if (request.url === '/Other/Thing') {
         response.writeHead(404);
         response.end();
+        return;
+    }
+    if (checkPages[request.url]) {
+        response.writeHead(200, { 'content-type': 'text/html' });
+        response.end(checkPages[request.url]);
         return;
     }
     if (statusScripts[request.url]) {
