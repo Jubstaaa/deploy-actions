@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.9.2](https://github.com/Jubstaaa/deploy-actions/compare/v4.9.1...v4.9.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **kamal:** pull before the snapshot and restore only when the new container ran ([#151](https://github.com/Jubstaaa/deploy-actions/issues/151)) ([2d818f6](https://github.com/Jubstaaa/deploy-actions/commit/2d818f625f09acca2194666177b1416c1749d5ce))
+
 ## [4.9.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.9.0...v4.9.1) (2026-12-08)
 
 
