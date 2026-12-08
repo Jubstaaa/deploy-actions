@@ -19,14 +19,13 @@ flowchart LR
     kamal -->|ssh as deploy, Docker| host
     cf --> workers[Cloudflare Workers]
     deploy --> smoke[playwright-smoke]
-    sync[sync/] -->|files-sync-action| repos[Every repository]
 ```
 
 Each folder is a composite action and `.github/workflows/` holds the reusable workflows. Inputs are documented in each `action.yml` and workflow file; this README covers what they are for and why they look the way they do.
 
 - Forced commands: `compose` and `static` never send a script to the host. Each deploy key is bound to one app or site by a forced command on the host ([webgooh-stacks](https://github.com/Jubstaaa/webgooh-stacks)), and the actions send a few validated words, so a leaked key is not a shell. A registry token travels on stdin, never in an argument visible in `ps`.
 - `lib/validate.sh` holds the input checks the actions share; the host repeats the ones that guard it, since it cannot trust the caller.
-- Tokens that must start workflows (release pull requests, tags, sync pull requests) are minted from the `jubstaa-release` GitHub App for an hour. `GITHUB_TOKEN` starts no workflows, and a personal token never expires.
+- Tokens that must start workflows (release pull requests, tags) are minted from the `jubstaa-release` GitHub App for an hour. `GITHUB_TOKEN` starts no workflows, and a personal token never expires.
 - No comments in workflows or actions, by the same rule as the code: a comment cannot be run, so it rots silently. The reasons live here.
 
 ## Usage
@@ -192,7 +191,7 @@ Opens and merges the release pull request from the conventional commits on `main
     private-key: ${{ secrets.APP_PRIVATE_KEY }}
 ```
 
-It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the synced workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`.
+It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the caller workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`.
 
 ### `eas-build`
 
@@ -208,19 +207,6 @@ Starts an [EAS Build](https://docs.expo.dev/build/introduction/) of an Expo app 
 ### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`
 
 Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
-
-### Synced files
-
-Workflows that are identical across repositories live once in `sync/workflows/`, and `sync/files-sync-config.yaml` lists which repository receives which file. [`wadackel/files-sync-action`](https://github.com/wadackel/files-sync-action) copies them on a push to `main` that touches `sync/`, every Monday and on demand, through one `chore/sync-files` pull request per repository.
-
-| Source                                    | Becomes                                | For                                        |
-| ----------------------------------------- | -------------------------------------- | ------------------------------------------ |
-| `sync/workflows/standard.yml`             | `.github/workflows/standard.yml`       | repositories whose CI calls `quality-gate` |
-| `sync/workflows/standard-with-doctor.yml` | `.github/workflows/standard.yml`       | repositories with their own CI             |
-| `sync/workflows/release-please.yml`       | `.github/workflows/release-please.yml` | repositories released with release-please  |
-| `sync/workflows/rollback.yml`             | `.github/workflows/rollback.yml`       | Cloudflare repositories                    |
-
-A repository appears in exactly one pattern, the one listing every file it receives, because all patterns share the branch. An unlisted repository is never touched. The `deploy-actions` pins inside `sync/workflows/` are the one place to bump; the shared Renovate preset ignores the synced copies so the next sync does not revert them.
 
 ## Development
 
