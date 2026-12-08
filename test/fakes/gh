@@ -3,6 +3,9 @@ printf 'gh' >>"${FAKE_LOG:?}"
 printf ' <%s>' "$@" >>"$FAKE_LOG"
 echo >>"$FAKE_LOG"
 case "$*" in
+"issue list"*)
+    [[ -z "${FAKE_OPEN_ALERTS:-}" ]] || printf "%s\n" "$FAKE_OPEN_ALERTS"
+    ;;
 "attestation verify"*)
     [[ -n "${FAKE_ATTESTED_SHAS:-}" ]] || { echo "no attestations" >&2; exit 1; }
     printf "%s\n" "$FAKE_ATTESTED_SHAS"

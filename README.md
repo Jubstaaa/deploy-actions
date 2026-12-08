@@ -16,6 +16,7 @@ flowchart LR
     kamal -->|ssh as deploy, Docker| host[Droplet]
     cf --> workers[Cloudflare Workers]
     deploy --> smoke[playwright-smoke]
+    deploy --> alert[deploy-alert]
 ```
 
 Each folder is a composite action and `.github/workflows/` holds the reusable workflows. Inputs are documented in each `action.yml` and workflow file; this README covers what they are for and why they look the way they do.
@@ -166,6 +167,26 @@ Scans a built image with Trivy before it is pushed and fails on fixable HIGH or 
     image: ghcr.io/me/myapp:candidate
 ```
 
+### `deploy-alert`
+
+Keeps one issue, "Production deploy failed" with the label `deploy-failure`, in step with the deploys on `main`: a failed deploy opens it or comments on the one already open, and the next successful deploy closes it with a link to its run, so no stale alert stays open. Cancelled and skipped deploys change nothing, and only issues the workflow token opened are touched. Run it as the last job of the deploy workflow:
+
+```yaml
+alert:
+    needs: [image, ci, deploy]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+        issues: write
+    steps:
+        - uses: Jubstaaa/deploy-actions/deploy-alert@<sha> # vX
+          with:
+              result: ${{ contains(needs.*.result, 'failure') && 'failure' || needs.deploy.result }}
+```
+
+`result` is `failure` when any needed job failed, so a failed build that skips the deploy still alerts, and the deploy job's own result otherwise. `message` replaces the sentence after the run link in a failure comment, for a deploy that can say more, such as the release to roll back to.
+
 ### `release-please`
 
 Opens and merges the release pull request from the conventional commits on `main`, with an App token:
@@ -196,7 +217,7 @@ Building blocks of the workflows above: `setup-alint` installs the pinned alint 
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `image-tag`, `eas-build` and `sourcemaps` scripts against fake `docker`, `ssh` and `curl`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `image-tag`, `eas-build`, `sourcemaps` and `deploy-alert` scripts against fake `docker`, `ssh`, `curl` and `gh`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
 
 ## License
 

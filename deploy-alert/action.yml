@@ -1,0 +1,35 @@
+name: Deploy alert
+description: >-
+    Keeps one open issue titled "Production deploy failed" with the label
+    deploy-failure in step with the deploys on main. A failed deploy opens it, or
+    comments on the one already open; a successful deploy closes it with a link to
+    the run that fixed production. Cancelled and skipped deploys change nothing.
+    Only issues the workflow token opened are touched. Needs issues write.
+author: Jubstaaa
+
+inputs:
+    result:
+        description: >-
+            Outcome of the deploy: success, failure, cancelled or skipped. Normally
+            failure when any needed job failed and the deploy job's result otherwise.
+        required: true
+    message:
+        description: Text after the run link in a failure comment, saying what the failure means for production.
+        required: false
+        default: Production may be on the previous release or down; check the deploy log.
+    token:
+        description: Token used to read and write the issues.
+        required: false
+        default: ${{ github.token }}
+
+runs:
+    using: composite
+    steps:
+        - shell: bash
+          env:
+              RESULT: ${{ inputs.result }}
+              MESSAGE: ${{ inputs.message }}
+              GH_TOKEN: ${{ inputs.token }}
+              GH_REPO: ${{ github.repository }}
+              RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          run: '"$GITHUB_ACTION_PATH/alert.sh"'
