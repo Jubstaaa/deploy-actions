@@ -33,7 +33,7 @@ setup() {
 @test "a success closes every open alert with a link to the run" {
     FAKE_OPEN_ALERTS=$'7\n9' RESULT=success run "$script"
     [ "$status" -eq 0 ]
-    grep -qx 'gh <issue> <close> <7> <--reason> <completed> <--comment> <Resolved: https://github.com/owner/app/actions/runs/42 (commit abc123) deployed successfully.>' "$FAKE_LOG"
+    grep -qx 'gh <issue> <close> <7> <--reason> <completed> <--comment> <Resolved: https://github.com/owner/app/actions/runs/42 (commit abc123) succeeded.>' "$FAKE_LOG"
     grep -q '^gh <issue> <close> <9>' "$FAKE_LOG"
     ! grep -q '<label> <create>' "$FAKE_LOG"
 }
@@ -57,4 +57,12 @@ setup() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"result must be success, failure, cancelled or skipped"* ]]
     [ ! -s "$FAKE_LOG" ]
+}
+
+@test "another title and label track another workflow" {
+    TITLE='CI failed on main' LABEL=ci-failure RESULT=failure run "$script"
+    [ "$status" -eq 0 ]
+    grep -q '^gh <label> <create> <ci-failure> <--force>' "$FAKE_LOG"
+    grep -q '^gh <issue> <list> .*<--label> <ci-failure> <--search> <"CI failed on main" in:title>' "$FAKE_LOG"
+    grep -q '^gh <issue> <create> <--title> <CI failed on main> .*<--label> <ci-failure>$' "$FAKE_LOG"
 }

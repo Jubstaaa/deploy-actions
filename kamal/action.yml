@@ -6,7 +6,9 @@ description: >-
     passes, then stops the old one; a failed boot leaves the old one serving. The
     repository holds config/deploy.yml and .kamal/secrets with
     KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD. Expects the `ssh` action to
-    have set up the host alias that deploy.yml lists under servers.
+    have set up the host alias that deploy.yml lists under servers. One deploy runs
+    on a host at a time, across all apps, and a version whose build context did not
+    change since the running one is not deployed again.
 inputs:
     version:
         description: Image tag to deploy, normally the commit SHA.
@@ -59,10 +61,36 @@ inputs:
         description: Cloudflare API token with Cache Purge on the zone.
         required: false
         default: ''
+    deploy-paths:
+        description: >-
+            Git pathspecs, one per line, of the files the image is built from. When the hosts run an earlier
+            commit and nothing under these paths changed between it and `version`, nothing is deployed. Empty
+            deploys every new version. The version already running is never deployed again.
+        required: false
+        default: |
+            .
+            :(exclude).github
+            :(exclude,glob)*.md
+            :(exclude)docs
+            :(exclude).devcontainer
+            :(exclude)compose.yaml
+            :(exclude)lefthook.yml
+            :(exclude)renovate.json
+    host-lock-timeout:
+        description: >-
+            Seconds to wait for the deploy lock of each host (flock on /run/lock/kamal-deploy.lock, held over
+            ssh from the pull until the release and its snapshots are done), so two apps never deploy to one
+            host at once.
+        required: false
+        default: '600'
     kamal-image:
         description: Kamal image, pinned by digest.
         required: false
         default: ghcr.io/basecamp/kamal:v2.12.0@sha256:7b5be276aa17bbe122887f6a1ff12865f4848111989699b9786083be95d98415
+outputs:
+    deployed:
+        description: true when this run released `version`, false when it was already deployed.
+        value: ${{ steps.deploy.outputs.deployed }}
 runs:
     using: composite
     steps:
@@ -81,6 +109,7 @@ runs:
               require_digest_or_empty image-digest "$DIGEST"
               require_purge_or_none "$ZONE_ID" "$PURGE_HOSTS" "$PURGE_TOKEN"
         - name: Deploy
+          id: deploy
           shell: bash
           env:
               VERSION: ${{ inputs.version }}
@@ -92,9 +121,11 @@ runs:
               SQLITE_DBS: ${{ inputs.sqlite-dbs }}
               KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
               RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
+              DEPLOY_PATHS: ${{ inputs.deploy-paths }}
+              HOST_LOCK_TIMEOUT: ${{ inputs.host-lock-timeout }}
           run: '"$GITHUB_ACTION_PATH/deploy.sh"'
         - name: Purge the Cloudflare cache
-          if: inputs.cloudflare-zone-id != ''
+          if: inputs.cloudflare-zone-id != '' && steps.deploy.outputs.deployed == 'true'
           shell: bash
           env:
               CLOUDFLARE_ZONE_ID: ${{ inputs.cloudflare-zone-id }}

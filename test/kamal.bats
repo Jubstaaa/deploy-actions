@@ -13,6 +13,8 @@ setup() {
     cd "$BATS_TEST_TMPDIR/repo"
     export VERSION=abc123 CONFIG_FILE=config/deploy.yml KAMAL_IMAGE=kamal:test KAMAL_REGISTRY_PASSWORD=token IMAGE=ghcr.io/owner/app
     export IMAGE_DIGEST=sha256:$(printf 'a%.0s' {1..64}) PULL_RETRY_DELAY=0
+    export FAKE_KAMAL_CONFIG=':roles:\n- web\n:hosts:\n- droplet\n:primary_host: droplet\n'
+    export GITHUB_OUTPUT="$BATS_TEST_TMPDIR/output"
     hook="$BATS_TEST_DIRNAME/../kamal/hooks/pre-deploy"
 }
 
@@ -92,14 +94,14 @@ setup() {
 snapshots() {
     echo 'service: app' >>config/deploy.yml
     export SQLITE_DBS=/opt/app/data/main.db KEEP_SNAPSHOTS=3
-    export FAKE_KAMAL_CONFIG=':roles:\n- web\n:hosts:\n- droplet\n:primary_host: droplet\n'
     export FAKE_SSH_OUTPUT=ghcr.io/owner/app:old
 }
 
-@test "without sqlite-dbs nothing touches the host" {
+@test "without sqlite-dbs no snapshot is taken" {
     run "$script"
     [ "$status" -eq 0 ]
-    ! grep -q '^ssh ' "$FAKE_LOG"
+    ! grep -q 'app-snapshot' "$FAKE_LOG"
+    ! grep -q 'docker ps' "$FAKE_LOG"
 }
 
 @test "a release snapshots under the running tag, deploys, then prunes" {
@@ -207,4 +209,129 @@ snapshots() {
     SQLITE_DBS=data/main.db run "$script"
     [ "$status" -eq 1 ]
     [ ! -s "$FAKE_LOG" ]
+}
+
+line_of() {
+    grep -n -- "$1" "$FAKE_LOG" | head -n 1 | cut -d: -f1
+}
+
+@test "the host deploy lock is held from the pull until the deploy and the snapshots are done" {
+    snapshots
+    run "$script"
+    [ "$status" -eq 0 ]
+    grep -q "^ssh -o UpdateHostKeys=no -o ServerAliveInterval=30 droplet flock --wait 600 /run/lock/kamal-deploy.lock " "$FAKE_LOG"
+    lock=$(line_of ' flock ')
+    pull=$(line_of ' build pull ')
+    prune=$(line_of 'app-snapshot app prune')
+    released=$(line_of 'lock released')
+    [ "$lock" -lt "$pull" ] && [ "$pull" -lt "$prune" ] && [ "$prune" -lt "$released" ]
+    grep -qx 'deployed=true' "$GITHUB_OUTPUT"
+}
+
+@test "the lock is released when the deploy fails" {
+    FAKE_DEPLOY_FAIL=1 run "$script"
+    [ "$status" -ne 0 ]
+    grep -qx 'lock released' "$FAKE_LOG"
+}
+
+@test "a lock that stays busy past the timeout deploys nothing" {
+    HOST_LOCK_TIMEOUT=60 FAKE_LOCK_BUSY=1 run "$script"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"could not take the deploy lock of droplet within 60s"* ]]
+    grep -q 'flock --wait 60 ' "$FAKE_LOG"
+    ! grep -q ' build pull ' "$FAKE_LOG"
+}
+
+@test "every host of the config is locked once" {
+    FAKE_KAMAL_CONFIG=':hosts:\n- two\n- one\n- two\n:primary_host: one\n' run "$script"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c ' one flock ' "$FAKE_LOG")" -eq 1 ]
+    [ "$(grep -c ' two flock ' "$FAKE_LOG")" -eq 1 ]
+    [ "$(grep -c 'lock released' "$FAKE_LOG")" -eq 2 ]
+}
+
+@test "a malformed lock timeout is refused" {
+    HOST_LOCK_TIMEOUT=soon run "$script"
+    [ "$status" -eq 1 ]
+    [ ! -s "$FAKE_LOG" ]
+}
+
+@test "the version already running is not deployed again" {
+    snapshots
+    FAKE_KAMAL_VERSIONS='abc123\n\n' run "$script"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Already deployed: abc123 is running"* ]]
+    grep -qx 'deployed=false' "$GITHUB_OUTPUT"
+    grep -q 'app version --quiet' "$FAKE_LOG"
+    ! grep -q ' flock ' "$FAKE_LOG"
+    ! grep -q ' build pull ' "$FAKE_LOG"
+    ! grep -q 'app-snapshot' "$FAKE_LOG"
+}
+
+@test "restore-snapshot redeploys the running version" {
+    snapshots
+    RESTORE_SNAPSHOT=true FAKE_KAMAL_VERSIONS='abc123\n' run "$script"
+    [ "$status" -eq 0 ]
+    grep -q 'deploy --skip-push --version abc123' "$FAKE_LOG"
+}
+
+@test "a version running on only some hosts is deployed" {
+    FAKE_KAMAL_CONFIG=':hosts:\n- one\n- two\n' FAKE_KAMAL_VERSIONS='abc123\n\n\n' run "$script"
+    [ "$status" -eq 0 ]
+    grep -q 'deploy --skip-push --version abc123' "$FAKE_LOG"
+}
+
+commit() {
+    mkdir -p "$(dirname "$1")"
+    echo "$RANDOM" >>"$1"
+    git add -A
+    git -c user.name=t -c user.email=t@example.com commit -qm "change $1"
+    git rev-parse HEAD
+}
+
+with_history() {
+    git init -q
+    commit src/app.ts >/dev/null
+    running=$(commit Dockerfile)
+    export FAKE_KAMAL_VERSIONS="$running\n"
+    export DEPLOY_PATHS=$'.\n:(exclude).github\n:(exclude,glob)*.md\n:(exclude)docs'
+}
+
+@test "a release that changes nothing under the deploy paths is not deployed" {
+    with_history
+    commit .github/workflows/deploy.yml >/dev/null
+    commit README.md >/dev/null
+    VERSION=$(commit docs/guide.txt) run "$script"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Already deployed: $running is running and nothing under the deploy paths changed"* ]]
+    grep -qx 'deployed=false' "$GITHUB_OUTPUT"
+    ! grep -q ' build pull ' "$FAKE_LOG"
+}
+
+@test "a change under the deploy paths is deployed" {
+    with_history
+    VERSION=$(commit src/app.ts) run "$script"
+    [ "$status" -eq 0 ]
+    grep -q ' deploy --skip-push ' "$FAKE_LOG"
+}
+
+@test "markdown below the root ships with the image and is deployed" {
+    with_history
+    VERSION=$(commit skills/standup/SKILL.md) run "$script"
+    [ "$status" -eq 0 ]
+    grep -q ' deploy --skip-push ' "$FAKE_LOG"
+}
+
+@test "without deploy paths every new version is deployed" {
+    with_history
+    DEPLOY_PATHS= VERSION=$(commit README.md) run "$script"
+    [ "$status" -eq 0 ]
+    grep -q ' deploy --skip-push ' "$FAKE_LOG"
+}
+
+@test "a running version the checkout cannot fetch is deployed over" {
+    with_history
+    FAKE_KAMAL_VERSIONS="$(printf 'f%.0s' {1..40})\n" VERSION=$(commit README.md) run "$script"
+    [ "$status" -eq 0 ]
+    grep -q ' deploy --skip-push ' "$FAKE_LOG"
 }

@@ -20,7 +20,7 @@ on:
                 type: string
                 default: .
             config:
-                description: 'Lighthouse CI config in app-directory. Its ci.collect.url list sets the pages, one parallel job each; its assertions decide pass or fail.'
+                description: 'Lighthouse CI config in app-directory. Its ci.collect.url list sets the pages, all audited in one job; its assertions decide pass or fail.'
                 type: string
                 default: lighthouserc.json
             build-script:
@@ -28,11 +28,11 @@ on:
                 type: string
                 default: build
             output-path:
-                description: 'Built site, relative to the repository root (e.g. out or apps/web/out). When set, the site is built once and handed to every page job as an artifact; when empty, every page job builds it itself, for a server build too large or scattered to hand over (.next plus generated public files).'
+                description: 'No longer used: the one Lighthouse job builds the site once and audits every page. Kept so existing callers keep working.'
                 type: string
                 default: ''
             script:
-                description: 'Script in app-directory that runs lhci autorun (it starts the server named in the config). Each page job appends --collect.url=<page>.'
+                description: 'Script in app-directory that runs lhci autorun (it starts the server named in the config). The job appends --collect.url=<page> for every page of config.'
                 type: string
                 default: lighthouse
             env:
@@ -47,11 +47,9 @@ permissions:
     contents: read
 
 jobs:
-    pages:
+    lighthouse:
         runs-on: ubuntu-latest
-        timeout-minutes: 15
-        outputs:
-            urls: ${{ steps.urls.outputs.urls }}
+        timeout-minutes: 30
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -62,67 +60,21 @@ jobs:
                   ref: ${{ job.workflow_sha }}
                   path: .deploy-actions
                   persist-credentials: false
-            - id: runtime
-              uses: ./.deploy-actions/setup-runtime
-              with:
-                  runtime: ${{ inputs.runtime }}
-                  node-version-file: ${{ inputs.node-version-file }}
-                  working-directory: ${{ inputs.working-directory }}
-                  install: ${{ inputs.output-path != '' }}
             - name: Pages
               id: urls
               env:
                   CONFIG: ${{ inputs.app-directory }}/${{ inputs.config }}
               run: |
-                  urls=$(jq -c '.ci.collect.url // []' "$CONFIG")
-                  [ "$(jq length <<< "$urls")" -gt 0 ] || { echo "::error::$CONFIG has no ci.collect.url list"; exit 1; }
-                  echo "urls=$urls" >> "$GITHUB_OUTPUT"
-            - if: inputs.output-path != ''
-              uses: ./.deploy-actions/run-script
-              with:
-                  run: ${{ steps.runtime.outputs.run }}
-                  script: ${{ inputs.build-script }}
-                  working-directory: ${{ inputs.working-directory }}
-                  env: ${{ inputs.env }}
-            - if: inputs.output-path != ''
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: lighthouse-site
-                  path: ${{ inputs.output-path }}
-                  include-hidden-files: true
-                  if-no-files-found: error
-                  retention-days: 1
-
-    page:
-        needs: pages
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        strategy:
-            fail-fast: false
-            matrix:
-                url: ${{ fromJSON(needs.pages.outputs.urls) }}
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  repository: ${{ job.workflow_repository }}
-                  ref: ${{ job.workflow_sha }}
-                  path: .deploy-actions
-                  persist-credentials: false
+                  urls=$(jq -r '(.ci.collect.url // [])[]' "$CONFIG")
+                  [ -n "$urls" ] || { echo "::error::$CONFIG has no ci.collect.url list"; exit 1; }
+                  { echo 'urls<<EOF'; echo "$urls"; echo EOF; } >> "$GITHUB_OUTPUT"
             - id: runtime
               uses: ./.deploy-actions/setup-runtime
               with:
                   runtime: ${{ inputs.runtime }}
                   node-version-file: ${{ inputs.node-version-file }}
                   working-directory: ${{ inputs.working-directory }}
-            - if: inputs.output-path != ''
-              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  name: lighthouse-site
-                  path: ${{ inputs.output-path }}
-            - if: inputs.output-path == '' && inputs.build-script != ''
+            - if: inputs.build-script != ''
               uses: ./.deploy-actions/run-script
               with:
                   run: ${{ steps.runtime.outputs.run }}
@@ -135,17 +87,19 @@ jobs:
                   RUN: ${{ steps.runtime.outputs.run }}
                   RUNTIME: ${{ inputs.runtime }}
                   SCRIPT: ${{ inputs.script }}
-                  URL: ${{ matrix.url }}
+                  URLS: ${{ steps.urls.outputs.urls }}
               run: |
+                  args=()
+                  while IFS= read -r url; do args+=("--collect.url=$url"); done <<< "$URLS"
                   if [ "$RUNTIME" = node ]; then
-                      $RUN "$SCRIPT" -- "--collect.url=$URL"
+                      $RUN "$SCRIPT" -- "${args[@]}"
                   else
-                      $RUN "$SCRIPT" "--collect.url=$URL"
+                      $RUN "$SCRIPT" "${args[@]}"
                   fi
             - if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: lighthouse-report-${{ strategy.job-index }}
+                  name: lighthouse-report
                   path: ${{ inputs.app-directory }}/.lighthouseci
                   include-hidden-files: true
                   if-no-files-found: ignore
