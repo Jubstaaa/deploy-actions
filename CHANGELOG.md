@@ -14,6 +14,17 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [5.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.9.2...v5.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* retire files-sync; Renovate bumps each repository's deploy-actions pins ([#152](https://github.com/Jubstaaa/deploy-actions/issues/152))
+
+### Features
+
+* retire files-sync; Renovate bumps each repository's deploy-actions pins ([#152](https://github.com/Jubstaaa/deploy-actions/issues/152)) ([0505972](https://github.com/Jubstaaa/deploy-actions/commit/0505972e38cc57eafc153df7c620b091de999dd9))
+
 ## [4.9.2](https://github.com/Jubstaaa/deploy-actions/compare/v4.9.1...v4.9.2) (2026-12-08)
 
 
