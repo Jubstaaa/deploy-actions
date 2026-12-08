@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.9.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.8.0...v4.9.0) (2026-12-08)
+
+
+### Features
+
+* **sync:** send release-please.yml to iconstate and lol-config-editor ([#138](https://github.com/Jubstaaa/deploy-actions/issues/138)) ([591e7d0](https://github.com/Jubstaaa/deploy-actions/commit/591e7d03a63e1efa2a5d9dcdc20f7d8ae4b366b2))
+
+
+### Bug Fixes
+
+* **sync:** one group per repository for iconstate and lol-config-editor ([#142](https://github.com/Jubstaaa/deploy-actions/issues/142)) ([0544cc5](https://github.com/Jubstaaa/deploy-actions/commit/0544cc5fbf80eaa0baabd13de274895c89721e62))
+
 ## [4.8.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.7.1...v4.8.0) (2026-12-07)
 
 
