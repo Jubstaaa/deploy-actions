@@ -11,20 +11,17 @@ flowchart LR
     pr --> lh[lighthouse, playwright-visual]
     main[Push to main] --> rp[release-please]
     main --> deploy[Deploy job]
-    deploy --> compose[compose]
     deploy --> kamal[kamal]
-    deploy --> static[static]
     deploy --> cf[cloudflare]
-    compose & static -->|forced command over ssh| host[Droplet, webgooh-stacks]
-    kamal -->|ssh as deploy, Docker| host
+    kamal -->|ssh as deploy, Docker| host[Droplet]
     cf --> workers[Cloudflare Workers]
     deploy --> smoke[playwright-smoke]
 ```
 
 Each folder is a composite action and `.github/workflows/` holds the reusable workflows. Inputs are documented in each `action.yml` and workflow file; this README covers what they are for and why they look the way they do.
 
-- Forced commands: `compose` and `static` never send a script to the host. Each deploy key is bound to one app or site by a forced command on the host ([webgooh-stacks](https://github.com/Jubstaaa/webgooh-stacks)), and the actions send a few validated words, so a leaked key is not a shell. A registry token travels on stdin, never in an argument visible in `ps`.
-- `lib/validate.sh` holds the input checks the actions share; the host repeats the ones that guard it, since it cannot trust the caller.
+- Containers and static sites on the droplet ship with `kamal`; everything that does not belong to the droplet ships to Cloudflare Workers with `cloudflare`.
+- `lib/validate.sh` holds the input checks the actions share.
 - Tokens that must start workflows (release pull requests, tags) are minted from the `jubstaa-release` GitHub App for an hour. `GITHUB_TOKEN` starts no workflows, and a personal token never expires.
 - No comments in workflows or actions, by the same rule as the code: a comment cannot be run, so it rots silently. The reasons live here.
 
@@ -91,25 +88,11 @@ Writes an SSH config entry with a pinned host key, so a spoofed host is refused 
 ```yaml
 - uses: Jubstaaa/deploy-actions/ssh@<sha>
   with:
-    host: ${{ secrets.DROPLET_HOST }}
-    user: ${{ secrets.DROPLET_USER }}
-    key: ${{ secrets.DROPLET_SSH_KEY }}
-    known-hosts: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+    host: ${{ secrets.DO_HOST }}
+    user: deploy
+    key: ${{ secrets.KAMAL_SSH_KEY }}
+    known-hosts: ${{ secrets.DO_KNOWN_HOSTS }}
 ```
-
-### `compose`
-
-Releases one image tag through the host's `deploy-app <app>` forced command. The host pulls the image, runs `docker compose up --wait` and a health check, starts the previous tag again (on the pre-release SQLite snapshot when the app has databases) if the new one never becomes healthy, and removes old images on success. The action then moves `:latest`, by digest when one is given.
-
-```yaml
-- uses: Jubstaaa/deploy-actions/compose@<sha>
-  with:
-    image: ghcr.io/me/myapp
-    tag: ${{ github.sha }}
-    image-digest: ${{ needs.image.outputs.digest }}
-```
-
-With `image-digest` the host refuses a container that does not run that exact image, so a tag re-pushed after the test cannot ship. To roll back, re-run the deploy with an older SHA as `tag`, adding `restore-snapshot: true` when that release cannot run on the current schema.
 
 ### `image-tag` and `kamal`
 
@@ -155,7 +138,7 @@ hooks_path: <%= ENV.fetch("KAMAL_HOOKS_PATH", ".kamal/hooks") %>
 
 Before anything else the action pulls the image onto the hosts (`kamal build pull`, three attempts): concurrent pulls on one host can fail while containerd extracts shared layers, and a failed pull then changes nothing. Kamal starts the new container next to the old one and moves kamal-proxy to it once its health check passes; a container that never becomes healthy is removed and the old one keeps serving. To roll back, deploy an older tag. On the droplet, kamal-proxy listens on `127.0.0.1:3100` behind Caddy, so every app's `proxy.run` is the same (`bind_ips: [127.0.0.1]`, `http_port: 3100`, `https_port: 3143`, `ssl: false`, `forward_headers: true`). App secrets stay on the host: the app mounts the `.env` infisical-agent renders read-only (`volumes: /opt/<app>/.env:/run/secrets/app.env:ro`) and loads it at start, so the `deploy` user and CI never read it, and the host's `env-reload` restarts the app when a value changes.
 
-An app that writes SQLite passes `sqlite-dbs` (host paths). Kamal's own failure handling keeps the old container serving after the new one failed its health check, which is wrong once the new version may have migrated the databases. So before `kamal deploy` the action snapshots them on the host under the running version (`sudo -n /usr/local/bin/app-snapshot` from [webgooh-stacks](https://github.com/Jubstaaa/webgooh-stacks), which reuses deploy-app's tested snapshot library), and prunes to `keep-snapshots` after a healthy release. When the release fails after its container was created it stops every container of the app, restores that snapshot and runs `kamal rollback` to the previous version without hooks, so the old version never runs on a migrated schema; a release that failed before its container existed, or a failed first Kamal release, leaves the app and the databases alone. `restore-snapshot: true` with an older `version` stops the app, restores the newest snapshot taken while that version ran, and deploys it. Snapshots need exactly one host.
+An app that writes SQLite passes `sqlite-dbs` (host paths). Kamal's own failure handling keeps the old container serving after the new one failed its health check, which is wrong once the new version may have migrated the databases. So before `kamal deploy` the action snapshots them on the host under the running version (`sudo -n /usr/local/bin/app-snapshot` from [webgooh-stacks](https://github.com/Jubstaaa/webgooh-stacks)), and prunes to `keep-snapshots` after a healthy release. When the release fails after its container was created it stops every container of the app, restores that snapshot and runs `kamal rollback` to the previous version without hooks, so the old version never runs on a migrated schema; a release that failed before its container existed, or a failed first Kamal release, leaves the app and the databases alone. `restore-snapshot: true` with an older `version` stops the app, restores the newest snapshot taken while that version ran, and deploys it. Snapshots need exactly one host.
 
 A site whose HTML Cloudflare caches at the edge until the next release passes `cloudflare-zone-id`, `cloudflare-purge-hosts` (space-separated) and `cloudflare-purge-token` (Cache Purge on that zone, kept in the deploy environment). After a healthy release the action purges only those hostnames (`{"hosts": [...]}`, which the Free plan allows), so the new pages are served at once and other sites of the zone keep their cache. Purging needs all three inputs and the action refuses a partial set before deploying, so a renamed secret cannot turn the purge off silently; without any of them nothing is purged. A failed purge fails the job after the release is live: re-run it. The token reaches curl on stdin, never as an argument. A third-party purge action was not used because the maintained one passes the token on its command line.
 
@@ -171,18 +154,7 @@ A site whose HTML Cloudflare caches at the edge until the next release passes `c
     cloudflare-purge-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
 ```
 
-The `deploy` user is in the docker group, which is root on the host in practice: unlike the forced commands of `compose` and `static`, a leaked key is a root shell. Keep the key in an environment restricted to `main`.
-
-### `static`
-
-Atomic releases for a static site through the host's `deploy-site <site>` forced command. It checks for a non-empty `index.html`, uploads with `rsync --checksum --link-dest` (by content, since every build rewrites mtimes) into a release directory confined by `rrsync`, switches the served path with an atomic rename and, with `health-url`, switches back if the site stops answering. The host keeps the newest five releases.
-
-```yaml
-- uses: Jubstaaa/deploy-actions/static@<sha>
-  with:
-    source-dir: out
-    health-url: https://brief.example.com/
-```
+The `deploy` user is in the docker group, which is root on the host in practice, so a leaked key is a root shell. Keep the key in an environment restricted to `main`.
 
 ### `image-scan`
 
@@ -224,7 +196,7 @@ Building blocks of the workflows above: `setup-alint` installs the pinned alint 
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts and the `kamal` and `image-tag` scripts against fake `docker`, `ssh` and `curl`, real `sqlite3` and a temporary sites root (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `image-tag`, `eas-build` and `sourcemaps` scripts against fake `docker`, `ssh` and `curl`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
 
 ## License
 

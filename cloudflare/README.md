@@ -6,7 +6,7 @@ Part of [deploy-actions](../README.md).
 
 ### `cloudflare`
 
-The Workers counterpart of `compose`: hand a built project to wrangler.
+The Workers counterpart of `kamal`: hand a built project to wrangler.
 
 ```yaml
 - run: bun install --frozen-lockfile
