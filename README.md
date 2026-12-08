@@ -82,7 +82,7 @@ With `build-script: ''` nothing is built and the config points at a deployed sit
 
 ### `playwright-smoke`, `playwright-visual`, `chrome-web-store`, `cloudflare`, `cloudflare-rollback`
 
-Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens deployed pages after a deploy, [playwright-visual](playwright-visual/README.md) compares a pull request's screenshots with committed references, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
+Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens every page in Chromium, Firefox and WebKit at desktop and mobile sizes, against a local build on a pull request (the replacement for `playwright-visual`) or the deployed site after a deploy, [playwright-visual](playwright-visual/README.md) compares a pull request's screenshots with committed references, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
 
 ### `ssh`
 

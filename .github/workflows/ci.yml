@@ -77,11 +77,25 @@ jobs:
             expected-texts: |
                 documentation examples
 
+    playwright-smoke-local:
+        uses: ./.github/workflows/playwright-smoke.yml
+        with:
+            base-urls: http://localhost:3000
+            paths: |
+                /
+                /about.html
+            working-directory: test/fixtures/lighthouse/site
+            build-script: build
+            env: |
+                LIGHTHOUSE_ENV_PROBE=passed
+            start-command: python3 -m http.server 3000 --directory out
+
     playwright-smoke-header:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
             SMOKE_BASE_URLS: http://127.0.0.1:8787
+            SMOKE_DEVICES: Desktop Chrome
             SMOKE_EXPECTED_TEXTS: Header fixture
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,6 +144,7 @@ jobs:
         timeout-minutes: 10
         env:
             SMOKE_BASE_URLS: http://127.0.0.1:8787
+            SMOKE_DEVICES: Desktop Chrome
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -170,6 +185,7 @@ jobs:
         timeout-minutes: 10
         env:
             SMOKE_BASE_URLS: http://127.0.0.1:8787
+            SMOKE_DEVICES: Desktop Chrome
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -197,6 +213,16 @@ jobs:
                   SMOKE_PATHS=/status-other
                   export SMOKE_PATHS
                   if SMOKE_EXPECTED_STATUSES=$'401:/Users/Profile' bun run test --retries 0; then exit 1; fi
+            - name: Same-origin links, a visible main or h1, mobile overflow and ignored errors
+              working-directory: playwright-smoke
+              run: |
+                  SMOKE_PATHS=/links-ok bun run test --retries 0
+                  if SMOKE_PATHS=/links-broken bun run test --retries 0; then exit 1; fi
+                  if SMOKE_PATHS=/no-heading bun run test --retries 0; then exit 1; fi
+                  SMOKE_PATHS=/wide bun run test --retries 0
+                  if SMOKE_PATHS=/wide SMOKE_DEVICES='Pixel 7' bun run test --retries 0; then exit 1; fi
+                  if SMOKE_PATHS=/known-noise bun run test --retries 0; then exit 1; fi
+                  SMOKE_PATHS=/known-noise SMOKE_IGNORED_ERRORS='known third-party' bun run test --retries 0
 
     setup-alint:
         runs-on: ubuntu-latest
@@ -348,7 +374,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-local, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:

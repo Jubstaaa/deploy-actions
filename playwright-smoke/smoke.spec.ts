@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Request } from '@playwright/test';
 
 const lines = (name: string, fallback: string[] = []) => {
     const values = (process.env[name] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
@@ -18,10 +18,38 @@ const expectedStatuses = lines('SMOKE_EXPECTED_STATUSES').map((line) => {
     const separator = line.indexOf(':');
     return { status: Number(line.slice(0, separator)), pathSuffix: line.slice(separator + 1) };
 });
+const ignoredErrors = lines('SMOKE_IGNORED_ERRORS');
+const linkLimit = Number(process.env.SMOKE_LINK_LIMIT ?? '50');
 const failedLoadStatus = /^Failed to load resource: the server responded with a status of (\d+)/;
 const baseOrigins = new Set(baseUrls.map((baseUrl) => new URL(baseUrl).origin));
 
 const inBase = (requestUrl: string) => baseOrigins.has(new URL(requestUrl).origin);
+const isIgnored = (text: string) => ignoredErrors.some((ignored) => text.includes(ignored));
+const isCspReport = (text: string) => /Content[- ]Security[- ]Policy/i.test(text);
+
+const sameOriginLinks = async (page: Page) => {
+    const origin = new URL(page.url()).origin;
+    const hrefs = await page.locator('a[href]').evaluateAll((anchors) => anchors.map((anchor) => (anchor as HTMLAnchorElement).href));
+    const links = new Set<string>();
+    for (const href of hrefs) {
+        const link = new URL(href);
+        if (link.origin !== origin) continue;
+        link.hash = '';
+        links.add(link.href);
+    }
+    return [...links].slice(0, linkLimit);
+};
+
+const brokenLinks = async (request: APIRequestContext, links: string[]) => {
+    const check = async (link: string) => {
+        const headers = headerName && headerValue && inBase(link) ? { [headerName]: headerValue } : undefined;
+        const options = { headers, maxRedirects: 0, failOnStatusCode: false };
+        let answer = await request.head(link, options);
+        if (answer.status() === 405 || answer.status() === 501) answer = await request.get(link, options);
+        return answer.status() >= 400 ? `${answer.status()} ${link}` : '';
+    };
+    return (await Promise.all(links.map(check))).filter(Boolean);
+};
 
 const redirectChain = (request: Request) => {
     const urls = [request.url()];
@@ -70,7 +98,8 @@ for (const baseUrl of baseUrls) {
     for (const path of paths) {
         const url = new URL(path, baseUrl).href;
 
-        test(url, async ({ page }) => {
+        test(url, async ({ page, isMobile }, testInfo) => {
+            const firstProject = testInfo.project.name === testInfo.config.projects[0]?.name;
             const problems: string[] = [];
             if (headerName && headerValue) {
                 await page.route('**/*', async (route) => {
@@ -106,13 +135,14 @@ for (const baseUrl of baseUrls) {
             const failedLoads: { text: string; status: number }[] = [];
             page.on('response', (answer) => answers.push({ status: answer.status(), url: answer.url() }));
             page.on('console', (message) => {
-                const reportedAsViolation = message.text().includes('Content Security Policy');
-                if (message.type() !== 'error' || reportedAsViolation) return;
+                if (message.type() !== 'error' || isCspReport(message.text()) || isIgnored(message.text())) return;
                 const failedLoad = failedLoadStatus.exec(message.text());
                 if (failedLoad) failedLoads.push({ text: message.text(), status: Number(failedLoad[1]) });
                 else problems.push(`console: ${message.text()}`);
             });
-            page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
+            page.on('pageerror', (error) => {
+                if (!isIgnored(error.message)) problems.push(`uncaught: ${error.message}`);
+            });
             await page.addInitScript(() => {
                 document.addEventListener('securitypolicyviolation', (event) => {
                     void (window as unknown as { reportCspViolation: (violation: CspViolation) => void }).reportCspViolation({
@@ -130,13 +160,22 @@ for (const baseUrl of baseUrls) {
             expect(response?.status(), 'HTTP status').toBe(200);
             await page.waitForLoadState('networkidle');
 
+            await expect(page.locator('main:visible, [role="main"]:visible, h1:visible').first(), 'main landmark or h1').toBeVisible();
+            if (isMobile) {
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                expect(overflow, 'horizontal overflow in CSS pixels').toBeLessThanOrEqual(0);
+            }
+
             for (const text of expectedTexts) {
                 await expect(page.getByText(text).first(), `text "${text}"`).toBeVisible();
             }
 
-            const { violations } = await new AxeBuilder({ page }).analyze();
-            const blocking = violations.filter((violation) => blockingImpacts.includes(violation.impact ?? ''));
-            expect(blocking.map((violation) => `${violation.id}: ${violation.help}`), 'axe violations').toEqual([]);
+            if (firstProject) {
+                const { violations } = await new AxeBuilder({ page }).analyze();
+                const blocking = violations.filter((violation) => blockingImpacts.includes(violation.impact ?? ''));
+                expect(blocking.map((violation) => `${violation.id}: ${violation.help}`), 'axe violations').toEqual([]);
+                expect(await brokenLinks(page.request, await sameOriginLinks(page)), 'same-origin links').toEqual([]);
+            }
             for (const failedLoad of unexplainedFailedLoads(failedLoads, answers)) problems.push(`console: ${failedLoad.text}`);
             for (const violation of await unexplainedViolations(page, cspViolations)) {
                 problems.push(`csp: ${violation.directive} blocked ${violation.blockedUri}`);

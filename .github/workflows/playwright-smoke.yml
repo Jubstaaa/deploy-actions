@@ -4,7 +4,7 @@ on:
     workflow_call:
         inputs:
             base-urls:
-                description: 'Deployed origins to check, one per line.'
+                description: 'Origins to check, one per line: deployed sites, or the local address start-command serves, e.g. http://localhost:3000.'
                 type: string
                 required: true
             paths:
@@ -31,6 +31,47 @@ on:
                 description: 'Name of a request header sent to the checked origins only, for a host that lets a secret header past a bot challenge. Used with the header-value secret; both empty sends nothing.'
                 type: string
                 default: ''
+            devices:
+                description: 'Playwright device descriptors to run every page on, one per line; each becomes a Playwright project with its browser and viewport.'
+                type: string
+                default: |
+                    Desktop Chrome
+                    Desktop Firefox
+                    Desktop Safari
+                    Pixel 7
+                    iPhone 15
+            ignored-errors:
+                description: 'Console errors and uncaught errors to ignore, one text per line; a message containing one of them does not fail the page. Keep it short and explicit.'
+                type: string
+                default: ''
+            link-limit:
+                description: 'Most same-origin links per page checked with a HEAD request (deduplicated, fragment removed); 0 checks none.'
+                type: number
+                default: 50
+            start-command:
+                description: 'Command, run in working-directory, that serves a local build at the first base-url (Playwright webServer), for a pull request. Empty checks deployed sites.'
+                type: string
+                default: ''
+            build-script:
+                description: 'Package script in working-directory that builds the site before start-command. Empty builds nothing.'
+                type: string
+                default: ''
+            runtime:
+                description: 'bun or node, for build-script and start-command.'
+                type: string
+                default: bun
+            node-version-file:
+                description: 'File setup-node reads the Node version from, relative to the repository root; with runtime bun, Node is installed only when this is set.'
+                type: string
+                default: ''
+            working-directory:
+                description: 'Directory holding package.json, where build-script and start-command run.'
+                type: string
+                default: .
+            env:
+                description: 'Extra environment for build-script, as KEY=value lines. Values are recorded in the run log, so never secrets.'
+                type: string
+                default: ''
         secrets:
             header-value:
                 description: 'Value of the header named by header-name.'
@@ -42,7 +83,10 @@ permissions:
 jobs:
     smoke:
         runs-on: ubuntu-latest
-        timeout-minutes: 15
+        timeout-minutes: 20
+        container:
+            image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+            options: --ipc=host
         concurrency:
             group: playwright-smoke-${{ github.workflow }}-${{ github.ref }}-${{ toJSON(inputs.base-urls) }}
             cancel-in-progress: true
@@ -50,23 +94,42 @@ jobs:
             - name: Check inputs
               env:
                   WAIT: ${{ inputs.wait-for-url }}
+                  LINK_LIMIT: ${{ inputs.link-limit }}
               run: |
-                  case "$WAIT" in
-                      '' | *[!0-9]*) echo "::error::wait-for-url must be a whole number, got '$WAIT'"; exit 1 ;;
+                  case "$WAIT$LINK_LIMIT" in
+                      '' | *[!0-9]*) echo "::error::wait-for-url and link-limit must be whole numbers, got '$WAIT' and '$LINK_LIMIT'"; exit 1 ;;
                   esac
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              if: inputs.start-command != ''
+              with:
+                  persist-credentials: false
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   repository: ${{ job.workflow_repository }}
                   ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
                   persist-credentials: false
-            - uses: ./setup-runtime
+            - name: Install unzip, which setup-bun needs
+              run: apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
+            - id: runtime
+              if: inputs.start-command != ''
+              uses: ./.deploy-actions/setup-runtime
               with:
-                  working-directory: playwright-smoke
-            - name: Install Chromium
-              working-directory: playwright-smoke
-              run: bunx playwright install --with-deps chromium
+                  runtime: ${{ inputs.runtime }}
+                  node-version-file: ${{ inputs.node-version-file }}
+                  working-directory: ${{ inputs.working-directory }}
+            - if: inputs.start-command != '' && inputs.build-script != ''
+              uses: ./.deploy-actions/run-script
+              with:
+                  run: ${{ steps.runtime.outputs.run }}
+                  script: ${{ inputs.build-script }}
+                  working-directory: ${{ inputs.working-directory }}
+                  env: ${{ inputs.env }}
+            - uses: ./.deploy-actions/setup-runtime
+              with:
+                  working-directory: .deploy-actions/playwright-smoke
             - name: Wait for the deployments
-              if: inputs.wait-for-url != 0
+              if: inputs.wait-for-url != 0 && inputs.start-command == ''
               env:
                   BASE_URLS: ${{ inputs.base-urls }}
                   WAIT: ${{ inputs.wait-for-url }}
@@ -85,8 +148,9 @@ jobs:
                       fi
                   done <<< "$BASE_URLS"
             - name: Smoke tests
-              working-directory: playwright-smoke
+              working-directory: .deploy-actions/playwright-smoke
               env:
+                  HOME: /root
                   SMOKE_BASE_URLS: ${{ inputs.base-urls }}
                   SMOKE_PATHS: ${{ inputs.paths }}
                   SMOKE_EXPECTED_TEXTS: ${{ inputs.expected-texts }}
@@ -94,11 +158,16 @@ jobs:
                   SMOKE_EXPECTED_STATUSES: ${{ inputs.expected-statuses }}
                   SMOKE_HEADER_NAME: ${{ inputs.header-name }}
                   SMOKE_HEADER_VALUE: ${{ secrets.header-value }}
-              run: bun run test
+                  SMOKE_DEVICES: ${{ inputs.devices }}
+                  SMOKE_IGNORED_ERRORS: ${{ inputs.ignored-errors }}
+                  SMOKE_LINK_LIMIT: ${{ inputs.link-limit }}
+                  SMOKE_START_COMMAND: ${{ inputs.start-command }}
+                  WORKING_DIRECTORY: ${{ inputs.working-directory }}
+              run: SMOKE_START_DIRECTORY="$GITHUB_WORKSPACE/$WORKING_DIRECTORY" bun run test
             - if: always()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: playwright-report
-                  path: playwright-smoke/playwright-report
+                  path: .deploy-actions/playwright-smoke/playwright-report
                   if-no-files-found: ignore
                   retention-days: 14
