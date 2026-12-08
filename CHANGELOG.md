@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [4.9.1](https://github.com/Jubstaaa/deploy-actions/compare/v4.9.0...v4.9.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **eas-build:** install the EAS CLI without a cache ([#147](https://github.com/Jubstaaa/deploy-actions/issues/147)) ([25a40a1](https://github.com/Jubstaaa/deploy-actions/commit/25a40a11d21078310f7bc7c417b657e8ef94b277))
+
 ## [4.9.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.8.0...v4.9.0) (2026-12-08)
 
 
