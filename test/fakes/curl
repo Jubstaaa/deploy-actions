@@ -1,2 +1,7 @@
 #!/usr/bin/env bash
 echo "curl $*" >>"$FAKE_LOG"
+if [[ " $* " == *" -K - "* ]]; then
+    sed 's/^/stdin /' >>"$FAKE_LOG"
+fi
+printf '%s' "${FAKE_CURL_OUTPUT:-}"
+exit "${FAKE_CURL_STATUS:-0}"
