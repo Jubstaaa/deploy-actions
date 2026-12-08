@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.0.0...v6.1.0) (2026-12-08)
+
+
+### Features
+
+* **deploy-alert:** open the deploy-failure issue on a failed deploy and close it on the next success ([#165](https://github.com/Jubstaaa/deploy-actions/issues/165)) ([2311d0d](https://github.com/Jubstaaa/deploy-actions/commit/2311d0d98f0d86d71df4ff4939a353032e235ba4))
+
+
+### Bug Fixes
+
+* **playwright-smoke:** key the concurrency group on the base URLs so parallel calls do not cancel each other ([#166](https://github.com/Jubstaaa/deploy-actions/issues/166)) ([132ee7b](https://github.com/Jubstaaa/deploy-actions/commit/132ee7b4b3910a21c4ec8c96724b91c81bdacdb7))
+
 ## [6.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v5.1.0...v6.0.0) (2026-12-08)
 
 
