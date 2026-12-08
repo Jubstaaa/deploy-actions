@@ -45,6 +45,20 @@ inputs:
         description: Kamal config file.
         required: false
         default: config/deploy.yml
+    cloudflare-zone-id:
+        description: >-
+            Cloudflare zone of the hosts to purge after a successful deploy, so an edge-cached page is
+            replaced at once. Purging needs all three cloudflare inputs; leave all three empty to skip it.
+        required: false
+        default: ''
+    cloudflare-purge-hosts:
+        description: Space-separated hostnames of that zone to purge, e.g. the proxy.host of deploy.yml.
+        required: false
+        default: ''
+    cloudflare-purge-token:
+        description: Cloudflare API token with Cache Purge on the zone.
+        required: false
+        default: ''
     kamal-image:
         description: Kamal image, pinned by digest.
         required: false
@@ -57,11 +71,15 @@ runs:
           env:
               VERSION: ${{ inputs.version }}
               DIGEST: ${{ inputs.image-digest }}
+              ZONE_ID: ${{ inputs.cloudflare-zone-id }}
+              PURGE_HOSTS: ${{ inputs.cloudflare-purge-hosts }}
+              PURGE_TOKEN: ${{ inputs.cloudflare-purge-token }}
           run: |
               source "$GITHUB_ACTION_PATH/../lib/validate.sh"
               require_name version "$VERSION"
               [[ -n "$DIGEST" ]] || fail "image-digest is required: pass the digest the image-tag action verified"
               require_digest_or_empty image-digest "$DIGEST"
+              require_purge_or_none "$ZONE_ID" "$PURGE_HOSTS" "$PURGE_TOKEN"
         - name: Deploy
           shell: bash
           env:
@@ -75,3 +93,11 @@ runs:
               KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
               RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
           run: '"$GITHUB_ACTION_PATH/deploy.sh"'
+        - name: Purge the Cloudflare cache
+          if: inputs.cloudflare-zone-id != ''
+          shell: bash
+          env:
+              CLOUDFLARE_ZONE_ID: ${{ inputs.cloudflare-zone-id }}
+              PURGE_HOSTS: ${{ inputs.cloudflare-purge-hosts }}
+              CLOUDFLARE_PURGE_TOKEN: ${{ inputs.cloudflare-purge-token }}
+          run: '"$GITHUB_ACTION_PATH/purge.sh"'

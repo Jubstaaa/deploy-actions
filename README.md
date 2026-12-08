@@ -157,6 +157,20 @@ Before anything else the action pulls the image onto the hosts (`kamal build pul
 
 An app that writes SQLite passes `sqlite-dbs` (host paths). Kamal's own failure handling keeps the old container serving after the new one failed its health check, which is wrong once the new version may have migrated the databases. So before `kamal deploy` the action snapshots them on the host under the running version (`sudo -n /usr/local/bin/app-snapshot` from [webgooh-stacks](https://github.com/Jubstaaa/webgooh-stacks), which reuses deploy-app's tested snapshot library), and prunes to `keep-snapshots` after a healthy release. When the release fails after its container was created it stops every container of the app, restores that snapshot and runs `kamal rollback` to the previous version without hooks, so the old version never runs on a migrated schema; a release that failed before its container existed, or a failed first Kamal release, leaves the app and the databases alone. `restore-snapshot: true` with an older `version` stops the app, restores the newest snapshot taken while that version ran, and deploys it. Snapshots need exactly one host.
 
+A site whose HTML Cloudflare caches at the edge until the next release passes `cloudflare-zone-id`, `cloudflare-purge-hosts` (space-separated) and `cloudflare-purge-token` (Cache Purge on that zone, kept in the deploy environment). After a healthy release the action purges only those hostnames (`{"hosts": [...]}`, which the Free plan allows), so the new pages are served at once and other sites of the zone keep their cache. Purging needs all three inputs and the action refuses a partial set before deploying, so a renamed secret cannot turn the purge off silently; without any of them nothing is purged. A failed purge fails the job after the release is live: re-run it. The token reaches curl on stdin, never as an argument. A third-party purge action was not used because the maintained one passes the token on its command line.
+
+```yaml
+- uses: Jubstaaa/deploy-actions/kamal@<sha>
+  with:
+    version: ${{ github.sha }}
+    image: ghcr.io/me/mysite
+    image-digest: ${{ steps.verified.outputs.digest }}
+    registry-password: ${{ secrets.GITHUB_TOKEN }}
+    cloudflare-zone-id: <zone id>
+    cloudflare-purge-hosts: site.example.com
+    cloudflare-purge-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+```
+
 The `deploy` user is in the docker group, which is root on the host in practice: unlike the forced commands of `compose` and `static`, a leaked key is a root shell. Keep the key in an environment restricted to `main`.
 
 ### `static`
@@ -210,7 +224,7 @@ Building blocks of the workflows above: `setup-alint` installs the pinned alint 
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts and the `kamal` and `image-tag` scripts against fake `docker` and `ssh`, real `sqlite3` and a temporary sites root (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the host-side scripts and the `kamal` and `image-tag` scripts against fake `docker`, `ssh` and `curl`, real `sqlite3` and a temporary sites root (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
 
 ## License
 

@@ -45,3 +45,29 @@ check() {
     check require_digest_or_empty image-digest sha256:abc
     [ "$status" -eq 1 ]
 }
+
+@test "require_purge_or_none skips when every purge input is empty" {
+    check require_purge_or_none '' '' ''
+    [ "$status" -eq 0 ]
+}
+
+@test "require_purge_or_none refuses a partial purge so a missing secret never skips it silently" {
+    zone=$(printf 'a%.0s' {1..32})
+    check require_purge_or_none "$zone" 'site.example.com' ''
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"together"* ]]
+    check require_purge_or_none '' 'site.example.com' token
+    [ "$status" -eq 1 ]
+}
+
+@test "require_purge_or_none checks the zone id and every hostname" {
+    zone=$(printf 'a%.0s' {1..32})
+    check require_purge_or_none "$zone" 'a.example.com b.example.org' token
+    [ "$status" -eq 0 ]
+    check require_purge_or_none zone 'a.example.com' token
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"zone id"* ]]
+    check require_purge_or_none "$zone" 'a.example.com https://b.example.org/' token
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"hostname"* ]]
+}
