@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+printf 'eas' >>"${FAKE_LOG:?}"
+printf ' %s' "$@" >>"$FAKE_LOG"
+echo >>"$FAKE_LOG"

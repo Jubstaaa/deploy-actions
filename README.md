@@ -194,6 +194,17 @@ Opens and merges the release pull request from the conventional commits on `main
 
 It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the synced workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`.
 
+### `eas-build`
+
+Starts an [EAS Build](https://docs.expo.dev/build/introduction/) of an Expo app with `--no-wait` and, unless `auto-submit: 'false'`, submits it when it finishes (TestFlight for iOS). Signing and the App Store Connect API key stay in EAS, set once with `eas credentials`; the workflow only needs an `EXPO_TOKEN` secret. Run it from a workflow on `release: published`, after checkout and dependency install:
+
+```yaml
+- uses: Jubstaaa/deploy-actions/eas-build@<sha> # vX
+  with:
+      expo-token: ${{ secrets.EXPO_TOKEN }}
+      working-directory: apps/mobile
+```
+
 ### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`
 
 Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
