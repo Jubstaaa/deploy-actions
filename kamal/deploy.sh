@@ -46,6 +46,19 @@ deploy() {
     kamal deploy --skip-push --version "$VERSION"
 }
 
+pull() {
+    kamal registry login --skip-local || return 1
+    local attempt
+    for attempt in 1 2 3; do
+        kamal build pull --version "$VERSION" && return 0
+        echo "::warning::pulling $VERSION failed (attempt $attempt of 3)"
+        ((attempt == 3)) || sleep "${PULL_RETRY_DELAY:-15}"
+    done
+    return 1
+}
+
+pull || fail "could not pull $VERSION onto the hosts; nothing was changed"
+
 if ((${#dbs[@]} == 0)); then
     deploy
     exit 0
@@ -85,6 +98,10 @@ fi
 
 if [[ -z "$prev" ]]; then
     echo "::error::$VERSION failed and no Kamal release ran before it; the databases were not restored"
+    exit 1
+fi
+if ! on_host docker ps -a --filter "label=service=$service" --format '{{.Names}}' | grep -q -- "-$VERSION\$"; then
+    echo "::error::$VERSION failed before its container was created; $prev is still serving and the databases were not touched"
     exit 1
 fi
 echo "::error::$VERSION failed; stopping $service, restoring the snapshot and starting $prev"

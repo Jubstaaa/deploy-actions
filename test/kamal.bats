@@ -12,7 +12,7 @@ setup() {
     : >"$BATS_TEST_TMPDIR/repo/.kamal/secrets"
     cd "$BATS_TEST_TMPDIR/repo"
     export VERSION=abc123 CONFIG_FILE=config/deploy.yml KAMAL_IMAGE=kamal:test KAMAL_REGISTRY_PASSWORD=token IMAGE=ghcr.io/owner/app
-    export IMAGE_DIGEST=sha256:$(printf 'a%.0s' {1..64})
+    export IMAGE_DIGEST=sha256:$(printf 'a%.0s' {1..64}) PULL_RETRY_DELAY=0
     hook="$BATS_TEST_DIRNAME/../kamal/hooks/pre-deploy"
 }
 
@@ -113,9 +113,42 @@ snapshots() {
     [ "$snap" -lt "$dep" ] && [ "$dep" -lt "$prune" ]
 }
 
+@test "the image is pulled onto the hosts before the deploy" {
+    run "$script"
+    [ "$status" -eq 0 ]
+    pull=$(grep -n 'kamal:test build pull --version abc123' "$FAKE_LOG" | cut -d: -f1)
+    dep=$(grep -n 'deploy --skip-push --version abc123' "$FAKE_LOG" | cut -d: -f1)
+    [ "$pull" -lt "$dep" ]
+    grep -q 'kamal:test registry login --skip-local' "$FAKE_LOG"
+}
+
+@test "a failed pull is retried" {
+    FAKE_PULL_FAILURES=2 run "$script"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c ' build pull ' "$FAKE_LOG")" -eq 3 ]
+}
+
+@test "a pull that keeps failing changes nothing on the host" {
+    snapshots
+    FAKE_PULL_FAILURES=3 run "$script"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"nothing was changed"* ]]
+    ! grep -q 'app-snapshot' "$FAKE_LOG"
+    ! grep -q 'deploy --skip-push' "$FAKE_LOG"
+}
+
+@test "a release that fails before its container exists leaves the app and databases alone" {
+    snapshots
+    FAKE_DEPLOY_FAIL=1 FAKE_SSH_NAMES='app-web-old\n' run "$script"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"still serving"* ]]
+    ! grep -q 'app stop' "$FAKE_LOG"
+    ! grep -q 'app-snapshot app restore' "$FAKE_LOG"
+}
+
 @test "a failed release stops the app, restores the snapshot and rolls back" {
     snapshots
-    FAKE_DEPLOY_FAIL=1 run "$script"
+    FAKE_DEPLOY_FAIL=1 FAKE_SSH_NAMES='app-web-old\napp-web-abc123\n' run "$script"
     [ "$status" -eq 1 ]
     stop=$(grep -n 'kamal:test app stop --version abc123' "$FAKE_LOG" | cut -d: -f1)
     restore=$(grep -n 'app-snapshot app restore old 3 /opt/app/data/main.db$' "$FAKE_LOG" | cut -d: -f1)
@@ -127,7 +160,7 @@ snapshots() {
 
 @test "a failed restore does not start the old release on the migrated databases" {
     snapshots
-    FAKE_DEPLOY_FAIL=1 FAKE_SSH_FAIL='app-snapshot app restore' run "$script"
+    FAKE_DEPLOY_FAIL=1 FAKE_SSH_NAMES='app-web-abc123\n' FAKE_SSH_FAIL='app-snapshot app restore' run "$script"
     [ "$status" -eq 1 ]
     ! grep -q 'rollback' "$FAKE_LOG"
     [[ "$output" == *"ROLLBACK TO old FAILED"* ]]
