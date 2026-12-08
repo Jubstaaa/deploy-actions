@@ -21,6 +21,8 @@ jobs:
         Sign in
 ```
 
+A newer run for the same caller workflow, branch and `base-urls` cancels the one still running; calls with other `base-urls`, such as a matrix of apps in one run, run side by side.
+
 Every origin is opened on every path, and a page fails the job when:
 
 - the response status is not 200;
