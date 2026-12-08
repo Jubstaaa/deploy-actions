@@ -14,6 +14,14 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.1.0...v6.2.0) (2026-12-08)
+
+
+### Features
+
+* one deploy per host, skip unchanged deploys, shared kamal-deploy and cloudflare-deploy workflows ([#168](https://github.com/Jubstaaa/deploy-actions/issues/168)) ([ff3dec1](https://github.com/Jubstaaa/deploy-actions/commit/ff3dec15db2f79ba85931033c2a53b78399f3635))
+* **playwright-smoke:** every page in Chromium, Firefox and WebKit at desktop and mobile sizes, against a local build or a deployed site ([#170](https://github.com/Jubstaaa/deploy-actions/issues/170)) ([d07ad1c](https://github.com/Jubstaaa/deploy-actions/commit/d07ad1cba63f02d4322fa1a6f0924a134fd81470))
+
 ## [6.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.0.0...v6.1.0) (2026-12-08)
 
 
