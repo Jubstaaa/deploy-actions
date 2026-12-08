@@ -15,7 +15,7 @@ inputs:
     config-version:
         description: Version of @jubstaa/config the ruleset comes from.
         required: false
-        default: 3.21.1
+        default: 3.21.2
     install-only:
         description: Install the binary only and leave the ruleset to the caller.
         required: false
