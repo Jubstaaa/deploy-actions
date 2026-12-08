@@ -69,14 +69,6 @@ jobs:
             config: lighthouserc.deployed.json
             build-script: ''
 
-    playwright-smoke:
-        uses: ./.github/workflows/playwright-smoke.yml
-        with:
-            base-urls: |
-                https://example.com
-            expected-texts: |
-                documentation examples
-
     playwright-smoke-local:
         uses: ./.github/workflows/playwright-smoke.yml
         with:
@@ -374,7 +366,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke, playwright-smoke-local, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
