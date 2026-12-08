@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [5.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v5.0.1...v5.1.0) (2026-12-08)
+
+
+### Features
+
+* **kamal:** purge the Cloudflare cache of the given hosts after a healthy release ([#160](https://github.com/Jubstaaa/deploy-actions/issues/160)) ([36bc814](https://github.com/Jubstaaa/deploy-actions/commit/36bc814f6cd428422ee12dd1d9c0255ffcbac952))
+
 ## [5.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v5.0.0...v5.0.1) (2026-12-08)
 
 
