@@ -14,6 +14,17 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v5.1.0...v6.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop the compose and static actions ([#162](https://github.com/Jubstaaa/deploy-actions/issues/162))
+
+### Features
+
+* drop the compose and static actions ([#162](https://github.com/Jubstaaa/deploy-actions/issues/162)) ([1b4a132](https://github.com/Jubstaaa/deploy-actions/commit/1b4a132c595f98b6340bd588efa9107b9f2fe9bd))
+
 ## [5.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v5.0.1...v5.1.0) (2026-12-08)
 
 
