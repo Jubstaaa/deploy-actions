@@ -3,9 +3,11 @@ description: >-
     Starts an EAS Build of an Expo app and, by default, submits it to the store
     when it finishes (App Store Connect TestFlight for iOS). The build runs on
     Expo's servers with --no-wait, so the job ends once EAS has queued it; EAS
-    emails the account when a build or submission fails. Signing credentials and
-    the App Store Connect API key live in EAS (eas credentials). The calling job
-    checks out the repository and installs its dependencies first.
+    emails the account when a build or submission fails. The CLI is never
+    restored from a cache, since the action runs in release workflows. Signing
+    credentials and the App Store Connect API key live in EAS (eas credentials).
+    The calling job checks out the repository and installs its dependencies
+    first.
 inputs:
     expo-token:
         description: Expo access token of a robot or personal account, normally the EXPO_TOKEN secret.
@@ -36,6 +38,8 @@ runs:
         - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
           with:
               eas-version: ${{ inputs.eas-version }}
+              eas-cache: false
+              expo-cache: false
               packager: npm
               token: ${{ inputs.expo-token }}
         - name: Start the build
