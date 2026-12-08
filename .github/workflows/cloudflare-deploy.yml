@@ -1,0 +1,134 @@
+name: Cloudflare deploy
+
+on:
+    workflow_call:
+        inputs:
+            ci-result:
+                description: "Result of the caller's CI job for this commit (needs.ci.result). Nothing is deployed unless it is success; a failure still opens the alert issue."
+                type: string
+                default: success
+            environment:
+                description: 'GitHub environment of the deploy job.'
+                type: string
+                default: Production
+            url:
+                description: 'Public URL of the site, shown on the deployment.'
+                type: string
+                default: ''
+            runtime:
+                description: 'bun or node.'
+                type: string
+                default: bun
+            node-version-file:
+                description: 'File setup-node reads the Node version from, relative to the repository root; with runtime bun, Node is installed only when this is set.'
+                type: string
+                default: ''
+            working-directory:
+                description: 'Directory holding package.json, the lockfile and the wrangler config.'
+                type: string
+                default: .
+            build-script:
+                description: 'Script that builds the site.'
+                type: string
+                default: build
+            check-script:
+                description: 'Script run after the build to check the output before it ships, e.g. verify:export. Empty runs nothing.'
+                type: string
+                default: ''
+            env:
+                description: 'Extra environment for the build and check scripts, as KEY=value lines. Values are recorded in the run log, so never secrets.'
+                type: string
+                default: ''
+            config:
+                description: "wrangler config of the site, when it is not the one wrangler finds by itself."
+                type: string
+                default: ''
+            extra-config:
+                description: 'wrangler config of a second Worker deployed after the site, e.g. app-links/wrangler.jsonc. Empty deploys none.'
+                type: string
+                default: ''
+        secrets:
+            CLOUDFLARE_API_TOKEN:
+                description: 'Cloudflare API token with Workers Scripts Edit on the account.'
+                required: true
+            CLOUDFLARE_ACCOUNT_ID:
+                description: 'Cloudflare account the Workers belong to.'
+                required: true
+
+permissions:
+    contents: read
+
+jobs:
+    deploy:
+        if: inputs.ci-result == 'success'
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        environment:
+            name: ${{ inputs.environment }}
+            url: ${{ inputs.url }}
+        concurrency:
+            group: cloudflare-deploy-${{ inputs.working-directory }}
+            cancel-in-progress: false
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - id: runtime
+              uses: ./.deploy-actions/setup-runtime
+              with:
+                  runtime: ${{ inputs.runtime }}
+                  node-version-file: ${{ inputs.node-version-file }}
+                  working-directory: ${{ inputs.working-directory }}
+            - uses: ./.deploy-actions/run-script
+              with:
+                  run: ${{ steps.runtime.outputs.run }}
+                  script: ${{ inputs.build-script }}
+                  working-directory: ${{ inputs.working-directory }}
+                  env: ${{ inputs.env }}
+            - if: inputs.check-script != ''
+              uses: ./.deploy-actions/run-script
+              with:
+                  run: ${{ steps.runtime.outputs.run }}
+                  script: ${{ inputs.check-script }}
+                  working-directory: ${{ inputs.working-directory }}
+                  env: ${{ inputs.env }}
+            - uses: ./.deploy-actions/cloudflare
+              with:
+                  api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  config: ${{ inputs.config }}
+                  runtime: ${{ inputs.runtime }}
+                  working-directory: ${{ inputs.working-directory }}
+            - if: inputs.extra-config != ''
+              uses: ./.deploy-actions/cloudflare
+              with:
+                  api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  config: ${{ inputs.extra-config }}
+                  runtime: ${{ inputs.runtime }}
+                  working-directory: ${{ inputs.working-directory }}
+
+    alert:
+        needs: deploy
+        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - uses: ./.deploy-actions/deploy-alert
+              with:
+                  result: ${{ (inputs.ci-result == 'failure' || needs.deploy.result == 'failure') && 'failure' || needs.deploy.result }}
+                  message: Production may still serve the previous version; check the deploy log.

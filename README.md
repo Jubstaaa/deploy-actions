@@ -10,13 +10,15 @@ flowchart LR
     pr --> gate[quality-gate or doctor]
     pr --> lh[lighthouse, playwright-visual]
     main[Push to main] --> rp[release-please]
-    main --> deploy[Deploy job]
-    deploy --> kamal[kamal]
-    deploy --> cf[cloudflare]
-    kamal -->|ssh as deploy, Docker| host[Droplet]
+    main --> ci[Repository CI]
+    ci --> kd[kamal-deploy]
+    ci --> cd[cloudflare-deploy]
+    kd --> kamal[kamal]
+    cd --> cf[cloudflare]
+    kamal -->|ssh as deploy, one deploy per host| host[Droplet]
     cf --> workers[Cloudflare Workers]
-    deploy --> smoke[playwright-smoke]
-    deploy --> alert[deploy-alert]
+    kd --> alert[deploy-alert]
+    cd --> alert
 ```
 
 Each folder is a composite action and `.github/workflows/` holds the reusable workflows. Inputs are documented in each `action.yml` and workflow file; this README covers what they are for and why they look the way they do.
@@ -52,7 +54,7 @@ Each step runs the project's own `package.json` script, so tool versions and con
 
 - A step is turned off only when it has nothing to check, never because it fails.
 - The gate uses its own concurrency group: a called workflow sharing its caller's group waits on or cancels its own caller.
-- Trivy runs with `ignore-unfixed`, since a finding with no fix would block every pull request with nothing to act on; `audit` still reports it. Its database is cached outside the checkout.
+- `audit` is the one vulnerability check that fails the gate: it reads the lockfile the project ships, and Renovate's security pull requests fix what it finds. Trivy fails on secrets and misconfiguration only and reports vulnerabilities without failing, because a new advisory would otherwise fail every pull request in every repository at once, twice. Its database is cached with `actions/cache`, keyed by day, outside the checkout.
 - `config-version` empty uses the `@jubstaa/config` the repository installed, so a new rule shows up in Renovate's bump pull request, never everywhere at once.
 
 ### `doctor` (reusable workflow)
@@ -65,22 +67,22 @@ Fails a pull request whose title is not a Conventional Commit. It reports `title
 
 ### `lighthouse` (reusable workflow)
 
-Lighthouse CI for a public site, one parallel job per URL in the project's `lighthouserc.json`:
+Lighthouse CI for a public site in one job: it installs and builds once, then the project's `lighthouse` script runs `lhci autorun`, which audits every URL of `ci.collect.url` in the project's `lighthouserc.json` and applies its assertions:
 
 ```yaml
 jobs:
   lighthouse:
     uses: Jubstaaa/deploy-actions/.github/workflows/lighthouse.yml@<sha>
     with:
+      working-directory: apps/web
       app-directory: apps/web
-      output-path: apps/web/out
 ```
 
-With `output-path` the site is built once and handed to the page jobs, right for a static export; without it every page job builds, right for a server build. With `build-script: ''` nothing is built and the config points at a deployed site.
+With `build-script: ''` nothing is built and the config points at a deployed site, for a scheduled audit of production; route its failures to an issue with `deploy-alert`. `output-path` is no longer used and is accepted so existing callers keep working.
 
-### `playwright-smoke`, `playwright-visual`, `sourcemaps`, `chrome-web-store`, `cloudflare`, `cloudflare-rollback`
+### `playwright-smoke`, `playwright-visual`, `chrome-web-store`, `cloudflare`, `cloudflare-rollback`
 
-Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens deployed pages after a deploy, [playwright-visual](playwright-visual/README.md) compares a pull request's screenshots with committed references, [sourcemaps](sourcemaps/README.md) uploads source maps to GlitchTip, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
+Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens deployed pages after a deploy, [playwright-visual](playwright-visual/README.md) compares a pull request's screenshots with committed references, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
 
 ### `ssh`
 
@@ -97,7 +99,7 @@ Writes an SSH config entry with a pinned host key, so a spoofed host is refused 
 
 ### `image-tag` and `kamal`
 
-Build once, deploy what was tested. `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`). The pull request builds, scans and pushes that tag with `docker/build-push-action` and attests it with `actions/attest-build-provenance` (subject the pushed `digest`). A squash merge of an up-to-date branch has the same tree, so on main `image-tag` finds the image, and trusts it only if its provenance attestation verifies for this repository on a GitHub-hosted runner and the attested commit has exactly this tree. That commit comes from GitHub's OIDC token, not from the workflow, and its tree includes `.github/workflows`, so the workflow that signed is the one main would run itself; pinning a signer workflow adds nothing on top. The tag alone proves nothing: any workflow that can push to the registry could push it, including an action version a dependency update brings in. With `promote-to: ${{ github.sha }}` the verified digest gets the main commit's SHA as its tag, a name no pull request can know in advance, and that tag is what Kamal deploys. Main builds, scans and pushes the SHA tag itself when nothing verified exists, for example after merging a branch that was behind, or in a private repository without attestations. Images need the label `service=<kamal service>`, which Kamal checks.
+Build once, deploy what was tested. Most apps call them through [`kamal-deploy`](#kamal-deploy-reusable-workflow). `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`). The pull request builds, scans and pushes that tag with `docker/build-push-action` and attests it with `actions/attest-build-provenance` (subject the pushed `digest`). A squash merge of an up-to-date branch has the same tree, so on main `image-tag` finds the image, and trusts it only if its provenance attestation verifies for this repository on a GitHub-hosted runner and the attested commit has exactly this tree. That commit comes from GitHub's OIDC token, not from the workflow, and its tree includes `.github/workflows`, so the workflow that signed is the one main would run itself. The signer must be a workflow of the repository or this repository's `kamal-deploy.yml`, which builds on main for its callers. The tag alone proves nothing: any workflow that can push to the registry could push it, including an action version a dependency update brings in. With `promote-to: ${{ github.sha }}` the verified digest gets the main commit's SHA as its tag, a name no pull request can know in advance, and that tag is what Kamal deploys. Main builds, scans and pushes the SHA tag itself when nothing verified exists, for example after merging a branch that was behind, or in a private repository without attestations. Images need the label `service=<kamal service>`, which Kamal checks.
 
 ```yaml
 - id: image
@@ -137,7 +139,11 @@ hooks_path: <%= ENV.fetch("KAMAL_HOOKS_PATH", ".kamal/hooks") %>
     registry-password: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-Before anything else the action pulls the image onto the hosts (`kamal build pull`, three attempts): concurrent pulls on one host can fail while containerd extracts shared layers, and a failed pull then changes nothing. Kamal starts the new container next to the old one and moves kamal-proxy to it once its health check passes; a container that never becomes healthy is removed and the old one keeps serving. To roll back, deploy an older tag. On the droplet, kamal-proxy listens on `127.0.0.1:3100` behind Caddy, so every app's `proxy.run` is the same (`bind_ips: [127.0.0.1]`, `http_port: 3100`, `https_port: 3143`, `ssl: false`, `forward_headers: true`). App secrets stay on the host: the app mounts the `.env` infisical-agent renders read-only (`volumes: /opt/<app>/.env:/run/secrets/app.env:ro`) and loads it at start, so the `deploy` user and CI never read it, and the host's `env-reload` restarts the app when a value changes.
+One deploy runs on a host at a time, across all apps. Kamal's own lock (`kamal lock`) is a directory per service, so two apps on one droplet deploy, pull and prune at the same moment, which is how releases failed with containerd `failed to Lchown`. The action therefore takes `flock` on `/run/lock/kamal-deploy.lock` on every host of the config, held by an ssh session from before the pull until the release, its snapshots and Kamal's prune are done, and waits up to `host-lock-timeout` seconds (600) for it. `/run/lock` is writable by every user; the lock goes when the session ends, so a cancelled job never leaves it behind. Raise the deploy job's `timeout-minutes` above the wait.
+
+Nothing is deployed when it would change nothing. Kamal itself boots a second container when the version it is given already runs, so the action asks `kamal app version` first and stops with "Already deployed" when every host runs `version`. When the hosts run an earlier commit, it fetches that commit and stops as well when `git diff` finds no change under `deploy-paths`: git pathspecs of what the image is built from, by default everything except `.github`, Markdown files at the root, `docs`, `.devcontainer`, `compose.yaml`, `lefthook.yml` and `renovate.json`. A workflow, Renovate or changelog change then deploys nothing. The paths are listed in the input, not read from `.dockerignore`, because the `.dockerignore` files of the apps do not exclude these consistently and parsing their syntax would be hand-written; Markdown below the root is kept because apps ship it (a skill file, MDX posts). The image tag stays the whole tree: a tag by build context would let a pull request that only changes `.github`, such as an action update, sign an image that main then trusts. `restore-snapshot` always deploys, and an empty `deploy-paths` deploys every new version. The `deployed` output says which happened, and the Cloudflare purge runs only after a release.
+
+Before the deploy the action pulls the image onto the hosts (`kamal build pull`, three attempts), and a failed pull changes nothing. Kamal starts the new container next to the old one and moves kamal-proxy to it once its health check passes; a container that never becomes healthy is removed and the old one keeps serving. To roll back, deploy an older tag. On the droplet, kamal-proxy listens on `127.0.0.1:3100` behind Caddy, so every app's `proxy.run` is the same (`bind_ips: [127.0.0.1]`, `http_port: 3100`, `https_port: 3143`, `ssl: false`, `forward_headers: true`). App secrets stay on the host: the app mounts the `.env` infisical-agent renders read-only (`volumes: /opt/<app>/.env:/run/secrets/app.env:ro`) and loads it at start, so the `deploy` user and CI never read it, and the host's `env-reload` restarts the app when a value changes.
 
 An app that writes SQLite passes `sqlite-dbs` (host paths). Kamal's own failure handling keeps the old container serving after the new one failed its health check, which is wrong once the new version may have migrated the databases. So before `kamal deploy` the action snapshots them on the host under the running version (`sudo -n /usr/local/bin/app-snapshot` from [webgooh-stacks](https://github.com/Jubstaaa/webgooh-stacks)), and prunes to `keep-snapshots` after a healthy release. When the release fails after its container was created it stops every container of the app, restores that snapshot and runs `kamal rollback` to the previous version without hooks, so the old version never runs on a migrated schema; a release that failed before its container existed, or a failed first Kamal release, leaves the app and the databases alone. `restore-snapshot: true` with an older `version` stops the app, restores the newest snapshot taken while that version ran, and deploys it. Snapshots need exactly one host.
 
@@ -159,7 +165,7 @@ The `deploy` user is in the docker group, which is root on the host in practice,
 
 ### `image-scan`
 
-Scans a built image with Trivy before it is pushed and fails on fixable HIGH or CRITICAL findings. Only an image scan sees the base image's OS packages, where most container CVEs live.
+Scans a built image with Trivy before it is pushed and reports fixable HIGH or CRITICAL findings in the log, as a warning and in the job summary, without failing. Only an image scan sees the base image's OS packages, where most container CVEs live; but the release in production has the same base image, so blocking the next one protects nothing and would stop a fix from shipping. Renovate's base-image digest updates are what fix them.
 
 ```yaml
 - uses: Jubstaaa/deploy-actions/image-scan@<sha>
@@ -169,12 +175,12 @@ Scans a built image with Trivy before it is pushed and fails on fixable HIGH or 
 
 ### `deploy-alert`
 
-Keeps one issue, "Production deploy failed" with the label `deploy-failure`, in step with the deploys on `main`: a failed deploy opens it or comments on the one already open, and the next successful deploy closes it with a link to its run, so no stale alert stays open. Cancelled and skipped deploys change nothing, and only issues the workflow token opened are touched. Run it as the last job of the deploy workflow:
+Keeps one issue per `title` and `label` in step with a workflow on `main`: a failed run opens it or comments on the one already open, and the next successful run closes it with a link to its run, so no stale alert stays open. Cancelled and skipped runs change nothing, and only issues the workflow token opened are touched. The defaults, "Production deploy failed" and `deploy-failure`, are what `kamal-deploy` and `cloudflare-deploy` use. The same action watches CI on `main` and scheduled workflows, as the last job of that workflow:
 
 ```yaml
 alert:
-    needs: [image, ci, deploy]
-    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    needs: [gate, check]
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -182,10 +188,109 @@ alert:
     steps:
         - uses: Jubstaaa/deploy-actions/deploy-alert@<sha> # vX
           with:
-              result: ${{ contains(needs.*.result, 'failure') && 'failure' || needs.deploy.result }}
+              result: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}
+              title: ${{ github.workflow }} failed on main
+              label: ci-failure
+              message: Main is red; the next deploy will not ship until it is fixed.
 ```
 
-`result` is `failure` when any needed job failed, so a failed build that skips the deploy still alerts, and the deploy job's own result otherwise. `message` replaces the sentence after the run link in a failure comment, for a deploy that can say more, such as the release to roll back to.
+`result` is `failure` when any needed job failed. A scheduled workflow, such as a Lighthouse audit of production, uses its own title and label the same way.
+
+### `kamal-deploy` (reusable workflow)
+
+The whole Kamal deploy of one app on `main`, after the repository's CI passed for the same commit: image, deploy and alert. The `image` job looks the image up by tree with `image-tag` and promotes the verified pull-request image to the commit's SHA; when none exists, it builds it with `build-args`, scans it with `image-scan`, pushes it and attests it. The `deploy` job runs in the environment, checks the commit is on `main`, verifies the image again, sets up `ssh` and runs `kamal` (host lock, "Already deployed" check, SQLite snapshots, Cloudflare purge). The `alert` job runs `deploy-alert`, which also opens the issue when the repository's CI failed. Rollback is a manual run with `version`, which skips CI and the build.
+
+```yaml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Rollback: full SHA of an earlier commit on main. Empty deploys HEAD.'
+        type: string
+        default: ''
+      restore-snapshot:
+        description: 'Rollback across a migration: also put back the database snapshot taken while version ran.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    if: ${{ !inputs.version }}
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+  deploy:
+    needs: ci
+    if: ${{ !cancelled() }}
+    uses: Jubstaaa/deploy-actions/.github/workflows/kamal-deploy.yml@<sha> # vX
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      issues: write
+    with:
+      image: ghcr.io/me/myapp
+      url: https://myapp.example.com
+      ci-result: ${{ needs.ci.result }}
+      version: ${{ inputs.version }}
+      restore-snapshot: ${{ inputs.restore-snapshot || false }}
+      sqlite-dbs: /opt/myapp/data/myapp.db
+      build-args: |
+        NEXT_PUBLIC_GIT_SHA=${{ github.sha }}
+    secrets:
+      DO_HOST: ${{ secrets.DO_HOST }}
+      DO_KNOWN_HOSTS: ${{ secrets.DO_KNOWN_HOSTS }}
+      KAMAL_SSH_KEY: ${{ secrets.KAMAL_SSH_KEY }}
+```
+
+- The secrets live in the environment (`environment`, default `Production`). GitHub hands an environment secret to a called workflow only under its own name, so they are called `DO_HOST`, `DO_KNOWN_HOSTS`, `KAMAL_SSH_KEY` and, with `cloudflare-zone-id` and `cloudflare-purge-hosts`, `CLOUDFLARE_PURGE_TOKEN`.
+- The repository's `ci.yml` has a `workflow_call` trigger and builds its image on pull requests only; on `main` the `image` job builds when the pull request's image cannot be reused. The `ci` job grants what `ci.yml`'s jobs request, because GitHub checks that before it runs anything.
+- Checks after the deploy, such as warming a cache, are a job of the caller that `needs: deploy` and reads the `deployed` output.
+- An app that deploys several images with a migration step in between, or that rebuilds on every deploy, keeps its own workflow on the `image-tag`, `ssh` and `kamal` actions.
+
+### `cloudflare-deploy` (reusable workflow)
+
+Builds a site and deploys it to Cloudflare Workers on `main`, in an environment, only after the repository's CI passed for the same commit, then runs `deploy-alert`:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: ci
+    if: ${{ !cancelled() }}
+    uses: Jubstaaa/deploy-actions/.github/workflows/cloudflare-deploy.yml@<sha> # vX
+    permissions:
+      contents: read
+      issues: write
+    with:
+      ci-result: ${{ needs.ci.result }}
+      url: https://mysite.example.com
+      node-version-file: .node-version
+      check-script: verify:export
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+```
+
+`env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`, and `extra-config` deploys a second Worker after the site. Roll back with `cloudflare-rollback`.
 
 ### `release-please`
 
@@ -217,7 +322,7 @@ Building blocks of the workflows above: `setup-alint` installs the pinned alint 
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `image-tag`, `eas-build`, `sourcemaps` and `deploy-alert` scripts against fake `docker`, `ssh`, `curl` and `gh`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `image-tag`, `eas-build`, `release-please` and `deploy-alert` scripts against fake `docker`, `ssh`, `curl` and `gh`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
 
 ## License
 

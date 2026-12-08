@@ -1,0 +1,234 @@
+name: Kamal deploy
+
+on:
+    workflow_call:
+        inputs:
+            image:
+                description: 'Image name without tag, e.g. ghcr.io/owner/app.'
+                type: string
+                required: true
+            url:
+                description: 'Public URL of the app, shown on the deployment.'
+                type: string
+                default: ''
+            environment:
+                description: 'GitHub environment of the deploy job; it holds DO_HOST, DO_KNOWN_HOSTS, KAMAL_SSH_KEY and CLOUDFLARE_PURGE_TOKEN.'
+                type: string
+                default: Production
+            ci-result:
+                description: "Result of the caller's CI job for this commit (needs.ci.result). Nothing is built or deployed unless it is success, or version is set; a failure still opens the alert issue."
+                type: string
+                default: success
+            version:
+                description: 'Rollback: full 40-character SHA of an earlier commit on main whose image is deployed again. Empty deploys the pushed commit.'
+                type: string
+                default: ''
+            restore-snapshot:
+                description: 'Rollback across a migration: start version on the newest database snapshot taken while it ran, discarding every write since. Needs version and sqlite-dbs.'
+                type: boolean
+                default: false
+            sqlite-dbs:
+                description: 'Space-separated host paths of the SQLite databases the app writes; see the kamal action.'
+                type: string
+                default: ''
+            config-file:
+                description: 'Kamal config file.'
+                type: string
+                default: config/deploy.yml
+            build-args:
+                description: 'Build arguments, KEY=value lines, for the image built on main when no verified pull-request image has this tree. Values are recorded in the run log, so never secrets.'
+                type: string
+                default: ''
+            cloudflare-zone-id:
+                description: 'Cloudflare zone to purge after a release; needs cloudflare-purge-hosts and the CLOUDFLARE_PURGE_TOKEN secret.'
+                type: string
+                default: ''
+            cloudflare-purge-hosts:
+                description: 'Space-separated hostnames of that zone to purge.'
+                type: string
+                default: ''
+        secrets:
+            DO_HOST:
+                description: 'Host to deploy to.'
+                required: true
+            DO_KNOWN_HOSTS:
+                description: "The host's known_hosts line(s)."
+                required: true
+            KAMAL_SSH_KEY:
+                description: 'Private key of the deploy user.'
+                required: true
+            CLOUDFLARE_PURGE_TOKEN:
+                description: 'Cloudflare token with Cache Purge on cloudflare-zone-id.'
+                required: false
+        outputs:
+            deployed:
+                description: 'true when this run released a new version, false when it was already deployed.'
+                value: ${{ jobs.deploy.outputs.deployed }}
+
+permissions:
+    contents: read
+
+jobs:
+    image:
+        if: inputs.ci-result == 'success' && inputs.version == ''
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            packages: write
+            id-token: write
+            attestations: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - id: tree
+              uses: ./.deploy-actions/image-tag
+              with:
+                  image: ${{ inputs.image }}
+                  promote-to: ${{ github.sha }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+            - name: Keep the deploy-actions checkout out of the build context
+              if: steps.tree.outputs.found != 'true'
+              run: echo /.deploy-actions >> .dockerignore
+            - if: steps.tree.outputs.found != 'true'
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+            - if: steps.tree.outputs.found != 'true'
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: .
+                  load: true
+                  tags: ${{ inputs.image }}:${{ github.sha }}
+                  build-args: ${{ inputs.build-args }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+            - if: steps.tree.outputs.found != 'true'
+              uses: ./.deploy-actions/image-scan
+              with:
+                  image: ${{ inputs.image }}:${{ github.sha }}
+            - id: push
+              if: steps.tree.outputs.found != 'true'
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: .
+                  push: true
+                  tags: ${{ inputs.image }}:${{ github.sha }}
+                  build-args: ${{ inputs.build-args }}
+                  cache-from: type=gha
+            - if: steps.push.outputs.digest
+              uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+              with:
+                  subject-name: ${{ inputs.image }}
+                  subject-digest: ${{ steps.push.outputs.digest }}
+
+    deploy:
+        needs: image
+        if: ${{ !cancelled() && (inputs.version != '' || (inputs.ci-result == 'success' && needs.image.result == 'success')) }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        environment:
+            name: ${{ inputs.environment }}
+            url: ${{ inputs.url }}
+        concurrency:
+            group: kamal-deploy-${{ inputs.config-file }}
+            cancel-in-progress: false
+        permissions:
+            contents: read
+            packages: read
+            attestations: read
+        outputs:
+            deployed: ${{ steps.kamal.outputs.deployed }}
+        env:
+            VERSION: ${{ inputs.version || github.sha }}
+        steps:
+            - name: Check that the commit is on main
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ROLLBACK: ${{ inputs.version }}
+                  RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
+              run: |
+                  [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::version must be a full 40-character commit SHA"; exit 1; }
+                  if [[ "$RESTORE_SNAPSHOT" == true && -z "$ROLLBACK" ]]; then
+                      echo "::error::restore-snapshot needs version: the snapshot to restore is the one taken while that release ran"
+                      exit 1
+                  fi
+                  status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$VERSION...main" --jq .status)
+                  [[ "$status" == ahead || "$status" == identical ]] || { echo "::error::$VERSION is not a commit on main"; exit 1; }
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ env.VERSION }}
+                  persist-credentials: false
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - id: verified
+              uses: ./.deploy-actions/image-tag
+              with:
+                  image: ${{ inputs.image }}
+                  tag: ${{ env.VERSION }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+            - name: Refuse an unverified image
+              if: steps.verified.outputs.found != 'true'
+              env:
+                  IMAGE: ${{ inputs.image }}
+              run: |
+                  echo "::error::$IMAGE:$VERSION has no provenance attestation from that commit's tree"
+                  exit 1
+            - uses: ./.deploy-actions/ssh
+              with:
+                  host: ${{ secrets.DO_HOST }}
+                  user: deploy
+                  key: ${{ secrets.KAMAL_SSH_KEY }}
+                  known-hosts: ${{ secrets.DO_KNOWN_HOSTS }}
+            - id: kamal
+              uses: ./.deploy-actions/kamal
+              with:
+                  version: ${{ env.VERSION }}
+                  image: ${{ inputs.image }}
+                  image-digest: ${{ steps.verified.outputs.digest }}
+                  registry-password: ${{ secrets.GITHUB_TOKEN }}
+                  config-file: ${{ inputs.config-file }}
+                  sqlite-dbs: ${{ inputs.sqlite-dbs }}
+                  restore-snapshot: ${{ inputs.restore-snapshot }}
+                  cloudflare-zone-id: ${{ inputs.cloudflare-zone-id }}
+                  cloudflare-purge-hosts: ${{ inputs.cloudflare-purge-hosts }}
+                  cloudflare-purge-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+
+    alert:
+        needs: [image, deploy]
+        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            issues: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - uses: ./.deploy-actions/deploy-alert
+              with:
+                  result: ${{ (inputs.ci-result == 'failure' || contains(needs.*.result, 'failure')) && 'failure' || needs.deploy.result }}

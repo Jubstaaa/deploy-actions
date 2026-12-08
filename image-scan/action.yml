@@ -1,9 +1,11 @@
 name: Image scan
 description: >-
-    Scans a built container image for vulnerabilities with Trivy and fails on any
-    HIGH or CRITICAL finding that has a fixed version. The gate's Trivy scans the
-    repository; only an image scan sees the OS packages of the base image, so every
-    repository that builds an image runs this before pushing it.
+    Scans a built container image for vulnerabilities with Trivy and reports every
+    HIGH or CRITICAL finding that has a fixed version in the log and the job summary,
+    without failing: the running release has the same base image, so blocking the
+    next one protects nothing, and Renovate's base-image updates are the fix. The
+    gate's Trivy scans the repository; only an image scan sees the OS packages of the
+    base image, so every repository that builds an image runs this before pushing it.
 author: Jubstaaa
 
 inputs:
@@ -21,7 +23,19 @@ runs:
               scanners: vuln
               severity: HIGH,CRITICAL
               ignore-unfixed: true
-              exit-code: '1'
+              exit-code: '0'
+              output: ${{ runner.temp }}/image-scan.txt
               version: v0.76.2
               cache-dir: ${{ runner.temp }}/trivy
-              cache: 'false'
+              cache: 'true'
+        - name: Report
+          shell: bash
+          env:
+              IMAGE: ${{ inputs.image }}
+              REPORT: ${{ runner.temp }}/image-scan.txt
+          run: |
+              cat "$REPORT"
+              if grep -qE 'Total: [1-9]' "$REPORT"; then
+                  echo "::warning::$IMAGE has fixable HIGH or CRITICAL vulnerabilities; see the job summary"
+                  { echo "## Image scan of \`$IMAGE\`"; echo; echo '```'; cat "$REPORT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+              fi

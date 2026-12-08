@@ -4,12 +4,13 @@ set -euo pipefail
 : "${IMAGE:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_OUTPUT:?}"
 
 tree=$(git rev-parse 'HEAD^{tree}')
+signers="^https://github\\.com/(${GITHUB_REPOSITORY//./\\.}/\\.github/workflows/|Jubstaaa/deploy-actions/\\.github/workflows/kamal-deploy\\.yml@)"
 tag=${TAG:-$tree}
 found=false
 digest=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''
 
 if [[ -n "$digest" ]]; then
-    sources=$(gh attestation verify "oci://$IMAGE@$digest" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners --format json \
+    sources=$(gh attestation verify "oci://$IMAGE@$digest" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners --cert-identity-regex "$signers" --format json \
         --jq '.[].verificationResult.signature.certificate.sourceRepositoryDigest' 2>/dev/null) || sources=''
     for sha in $sources; do
         [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue

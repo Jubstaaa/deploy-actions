@@ -32,7 +32,7 @@ on:
                 type: boolean
                 default: true
             audit:
-                description: 'Run the audit script (e.g. bun audit --audit-level=high).'
+                description: 'Run the audit script (e.g. bun audit --audit-level=high), the one vulnerability check that fails the gate.'
                 type: boolean
                 default: true
             knip:
@@ -52,7 +52,7 @@ on:
                 type: boolean
                 default: true
             trivy:
-                description: 'Trivy filesystem scan of the repository: vulnerabilities, secrets, misconfiguration; HIGH and CRITICAL with a fix fail.'
+                description: 'Trivy filesystem scan of the repository: HIGH and CRITICAL secrets and misconfiguration fail; vulnerabilities are reported only, since the audit script is the one blocking vulnerability check.'
                 type: boolean
                 default: true
             trivy-skip-dirs:
@@ -146,35 +146,14 @@ jobs:
               uses: ./.deploy-actions/setup-alint
               with:
                   install-only: 'true'
+            - uses: ./.deploy-actions/setup-runtime
+              with:
+                  runtime: ${{ inputs.runtime }}
+                  node-version-file: ${{ inputs.node-version-file }}
+                  working-directory: ${{ inputs.working-directory }}
             - name: Remove the deploy-actions checkout before the repository checks
               working-directory: .
               run: rm -rf .deploy-actions
-            - name: Check inputs
-              env:
-                  RUNTIME: ${{ inputs.runtime }}
-              working-directory: .
-              run: |
-                  case "$RUNTIME" in
-                      bun | node) ;;
-                      *) echo "::error::runtime must be bun or node, got '$RUNTIME'"; exit 1 ;;
-                  esac
-            - if: inputs.runtime == 'bun'
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-              with:
-                  bun-version-file: ${{ inputs.working-directory }}/package.json
-            - if: inputs.runtime == 'node' || inputs.node-version-file != ''
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-              with:
-                  node-version-file: ${{ inputs.node-version-file || format('{0}/package.json', inputs.working-directory) }}
-            - name: Install
-              env:
-                  RUNTIME: ${{ inputs.runtime }}
-              run: |
-                  if [ "$RUNTIME" = node ]; then
-                      npm ci
-                  else
-                      bun install --frozen-lockfile
-                  fi
 
             - name: Restore the Turbo cache
               if: inputs.turbo-cache && hashFiles(format('{0}/turbo.json', inputs.working-directory)) != ''
@@ -298,20 +277,33 @@ jobs:
 
             - if: inputs.audit
               run: $RUN audit
-            - name: Trivy (vulnerabilities, secrets, misconfiguration)
+            - name: Trivy (secrets, misconfiguration)
               if: inputs.trivy
               uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
               with:
                   scan-type: fs
                   scan-ref: .
-                  scanners: vuln,secret,misconfig
+                  scanners: secret,misconfig
                   severity: HIGH,CRITICAL
-                  ignore-unfixed: true
                   exit-code: '1'
                   skip-dirs: ${{ inputs.trivy-skip-dirs }}
                   version: v0.76.2
                   cache-dir: ${{ runner.temp }}/trivy
-                  cache: 'false'
+                  cache: 'true'
+            - name: Trivy (vulnerabilities, report only)
+              if: inputs.trivy
+              uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+              with:
+                  scan-type: fs
+                  scan-ref: .
+                  scanners: vuln
+                  severity: HIGH,CRITICAL
+                  ignore-unfixed: true
+                  exit-code: '0'
+                  skip-dirs: ${{ inputs.trivy-skip-dirs }}
+                  version: v0.76.2
+                  cache-dir: ${{ runner.temp }}/trivy
+                  cache: 'true'
             - name: gitleaks
               if: inputs.gitleaks
               working-directory: .

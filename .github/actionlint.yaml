@@ -14,3 +14,9 @@ paths:
     .github/workflows/playwright-visual.yml:
         ignore:
             - 'property "workflow_(repository|sha)" is not defined in object type'
+    .github/workflows/kamal-deploy.yml:
+        ignore:
+            - 'property "workflow_(repository|sha)" is not defined in object type'
+    .github/workflows/cloudflare-deploy.yml:
+        ignore:
+            - 'property "workflow_(repository|sha)" is not defined in object type'

@@ -1,20 +1,29 @@
 name: Deploy alert
 description: >-
-    Keeps one open issue titled "Production deploy failed" with the label
-    deploy-failure in step with the deploys on main. A failed deploy opens it, or
-    comments on the one already open; a successful deploy closes it with a link to
-    the run that fixed production. Cancelled and skipped deploys change nothing.
-    Only issues the workflow token opened are touched. Needs issues write.
+    Keeps one open issue per title and label in step with a workflow on main: a
+    failed run opens it, or comments on the one already open; a successful run
+    closes it with a link to the run that fixed it. Cancelled and skipped runs
+    change nothing. Only issues the workflow token opened are touched. The defaults
+    track production deploys; other titles and labels track CI on main or a
+    scheduled workflow. Needs issues write.
 author: Jubstaaa
 
 inputs:
     result:
         description: >-
-            Outcome of the deploy: success, failure, cancelled or skipped. Normally
-            failure when any needed job failed and the deploy job's result otherwise.
+            Outcome of the run: success, failure, cancelled or skipped. Normally
+            failure when any needed job failed and the last job's result otherwise.
         required: true
+    title:
+        description: Title of the alert issue; one issue per title is kept open.
+        required: false
+        default: Production deploy failed
+    label:
+        description: Label of the alert issue, created when missing.
+        required: false
+        default: deploy-failure
     message:
-        description: Text after the run link in a failure comment, saying what the failure means for production.
+        description: Text after the run link in a failure comment, saying what the failure means.
         required: false
         default: Production may be on the previous release or down; check the deploy log.
     token:
@@ -28,6 +37,8 @@ runs:
         - shell: bash
           env:
               RESULT: ${{ inputs.result }}
+              TITLE: ${{ inputs.title }}
+              LABEL: ${{ inputs.label }}
               MESSAGE: ${{ inputs.message }}
               GH_TOKEN: ${{ inputs.token }}
               GH_REPO: ${{ github.repository }}
