@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [5.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v5.0.0...v5.0.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* use @jubstaa/config 3.21.1 in the gate and doctor ([#156](https://github.com/Jubstaaa/deploy-actions/issues/156)) ([3cb8510](https://github.com/Jubstaaa/deploy-actions/commit/3cb85109c2ced1bbf02273d72169ee77cf67ab8b))
+
 ## [5.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v4.9.2...v5.0.0) (2026-12-08)
 
 
