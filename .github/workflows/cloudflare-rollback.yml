@@ -46,7 +46,7 @@ jobs:
         timeout-minutes: 15
         environment: ${{ inputs.environment }}
         concurrency:
-            group: cloudflare-deploy-${{ github.workflow }}-${{ inputs.working-directory }}
+            group: cloudflare-deploy-${{ inputs.working-directory }}
             cancel-in-progress: false
         defaults:
             run:
