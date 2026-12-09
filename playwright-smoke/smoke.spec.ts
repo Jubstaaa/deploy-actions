@@ -110,7 +110,10 @@ for (const baseUrl of baseUrls) {
                         problems.push(`redirect left the checked origins: ${chain.join(' <- ')}`);
                         return route.abort();
                     }
-                    const headers = { ...request.headers(), [headerName]: headerValue };
+                    // The request context negotiates and decodes its own encoding; passing on
+                    // Firefox's accept-encoding gets zstd back, which it hands over undecoded.
+                    const { 'accept-encoding': _acceptEncoding, ...browserHeaders } = request.headers();
+                    const headers = { ...browserHeaders, [headerName]: headerValue };
                     let response = await route.fetch({ headers, maxRedirects: 0 });
                     // The browser follows a fulfilled redirect of a navigation through this
                     // route again, but not one of a fetch or a subresource, which would then
