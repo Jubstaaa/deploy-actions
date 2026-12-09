@@ -1,0 +1,23 @@
+body {
+    font-family: sans-serif;
+    color: #222;
+    background: #fff;
+}
+
+/* Passes contrast at full opacity, fails half way through the fade: axe must
+   judge the final colours. */
+.muted {
+    color: #595959;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .fade {
+        animation: fade 600s linear both;
+    }
+}
+
+@keyframes fade {
+    from {
+        opacity: 0.3;
+    }
+}

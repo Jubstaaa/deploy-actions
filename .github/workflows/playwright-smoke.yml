@@ -49,7 +49,11 @@ on:
                 type: number
                 default: 50
             start-command:
-                description: 'Command, run in working-directory, that serves a local build at the first base-url (Playwright webServer), for a pull request. Empty checks deployed sites.'
+                description: 'Command, run in working-directory, that serves a local build (Playwright webServer), for a pull request: at start-url when that is set, otherwise at the first base-url. Empty checks deployed sites.'
+                type: string
+                default: ''
+            start-url:
+                description: 'Plain-HTTP address start-command serves, e.g. http://localhost:3001. When set, the job serves it over HTTPS at the first base-url (https://localhost:3000) with a throwaway self-signed certificate, as a site with a CSP upgrade-insecure-requests needs in WebKit.'
                 type: string
                 default: ''
             build-script:
@@ -98,10 +102,18 @@ jobs:
               env:
                   WAIT: ${{ inputs.wait-for-url }}
                   LINK_LIMIT: ${{ inputs.link-limit }}
+                  START_COMMAND: ${{ inputs.start-command }}
+                  START_URL: ${{ inputs.start-url }}
+                  BASE_URLS: ${{ inputs.base-urls }}
               run: |
                   case "$WAIT$LINK_LIMIT" in
                       '' | *[!0-9]*) echo "::error::wait-for-url and link-limit must be whole numbers, got '$WAIT' and '$LINK_LIMIT'"; exit 1 ;;
                   esac
+                  first_base_url=$(grep -m1 . <<< "$BASE_URLS" | tr -d '[:space:]')
+                  if [[ -n "$START_URL" && ( -z "$START_COMMAND" || "$first_base_url" != https://* ) ]]; then
+                      echo "::error::start-url needs start-command and an https:// first base-url, got '$first_base_url'"
+                      exit 1
+                  fi
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               if: inputs.start-command != ''
               with:
@@ -112,8 +124,25 @@ jobs:
                   ref: ${{ job.workflow_sha }}
                   path: .deploy-actions
                   persist-credentials: false
-            - name: Install unzip, which setup-bun needs
-              run: apt-get update -qq && apt-get install -y -qq --no-install-recommends unzip
+            - name: Install unzip, which setup-bun needs, and Caddy for start-url
+              env:
+                  START_URL: ${{ inputs.start-url }}
+              run: |
+                  packages=(unzip)
+                  [[ -z "$START_URL" ]] || packages+=(caddy)
+                  apt-get update -qq && apt-get install -y -qq --no-install-recommends "${packages[@]}"
+            - name: Create a throwaway TLS certificate for the local build
+              if: inputs.start-url != ''
+              run: |
+                  dir="$RUNNER_TEMP/smoke-tls"
+                  mkdir -p "$dir"
+                  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+                      -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+                      -keyout "$dir/key.pem" -out "$dir/cert.pem" 2> /dev/null
+                  {
+                      echo "SMOKE_TLS_CERT=$dir/cert.pem"
+                      echo "SMOKE_TLS_KEY=$dir/key.pem"
+                  } >> "$GITHUB_ENV"
             - id: runtime
               if: inputs.start-command != ''
               uses: ./.deploy-actions/setup-runtime
@@ -165,6 +194,7 @@ jobs:
                   SMOKE_IGNORED_ERRORS: ${{ inputs.ignored-errors }}
                   SMOKE_LINK_LIMIT: ${{ inputs.link-limit }}
                   SMOKE_START_COMMAND: ${{ inputs.start-command }}
+                  SMOKE_START_URL: ${{ inputs.start-url }}
                   WORKING_DIRECTORY: ${{ inputs.working-directory }}
               run: SMOKE_START_DIRECTORY="$GITHUB_WORKSPACE/$WORKING_DIRECTORY" bun run test
             - if: always()

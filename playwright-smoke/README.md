@@ -6,7 +6,7 @@ Part of [deploy-actions](../README.md).
 
 Opens every page in Chromium, Firefox and WebKit at desktop and mobile sizes, in the pinned Playwright image, which has all three browsers. Each entry of `devices` is a [Playwright device](https://playwright.dev/docs/emulation#devices) and becomes a Playwright project, so the browser, viewport and touch settings are Playwright's own; the default is `Desktop Chrome`, `Desktop Firefox`, `Desktop Safari`, `Pixel 7` and `iPhone 15`. It takes no screenshots and keeps no snapshot files. It needs no secrets and writes nothing to the sites it visits.
 
-On a pull request it checks a local build, in place of a screenshot comparison: `build-script` builds the site and Playwright's `webServer` runs `start-command` in `working-directory` until the first of `base-urls` answers.
+On a pull request it checks a local build, in place of a screenshot comparison: `build-script` builds the site and Playwright's `webServer` runs `start-command` in `working-directory` until `start-url` answers. The job then serves the build over HTTPS at the first of `base-urls`: it creates a throwaway self-signed certificate with `openssl`, [Caddy](https://caddyserver.com) proxies `https://localhost:3000` to `start-url` (with `X-Forwarded-Proto: https` and the original `Host`), and the browsers ignore certificate errors on local runs only.
 
 ```yaml
 jobs:
@@ -15,12 +15,15 @@ jobs:
     with:
       node-version-file: .node-version
       build-script: build
-      start-command: bunx serve@14 out -l 3000
-      base-urls: http://localhost:3000
+      start-command: bunx serve@14 out -l 3001
+      start-url: http://localhost:3001
+      base-urls: https://localhost:3000
       paths: |
         /
         /about
 ```
+
+HTTPS is what a site with a Content-Security-Policy `upgrade-insecure-requests` needs: WebKit applies the directive to `http://localhost` and `http://127.0.0.1` too, so over plain HTTP every subresource is upgraded to an `https://` address nothing answers, and the page fails in Desktop Safari and iPhone 15. Playwright's `bypassCSP` does not stop that upgrade. Keep the site's own policy; serve the build over HTTPS instead. A build variable that bakes in the site's address, such as `NEXT_PUBLIC_SITE_URL`, is set to the `https://` base-url, since an absolute `http://` link to the page's own origin is upgraded too, and Chromium reports it as a CSP violation. Without `start-url`, `start-command` serves the first base-url directly, over plain HTTP.
 
 After a deploy it checks the deployed origins; call it from a job that `needs` the deploy job:
 
@@ -41,17 +44,17 @@ jobs:
 
 A newer run for the same caller workflow, branch and `base-urls` cancels the one still running; calls with other `base-urls`, such as a matrix of apps in one run, run side by side.
 
-Every origin is opened on every path on every device, and a page fails the job when:
+Every origin is opened on every path on every device. The checks start after the page's `load` event and do not wait for the network to go quiet, which a page with a third-party widget such as Cloudflare Turnstile never does; the visibility checks retry for up to five seconds. A page fails the job when:
 
-- the response status is not 200;
-- the page logs a console error, throws an uncaught error, or the browser reports a Content-Security-Policy violation, unless the message contains a text of `ignored-errors`;
+- the response status is not 200, judged on the last response when the page redirects (a locale redirect from `/` to `/en` is fine);
+- the page logs a console error (a failed load names the URL that failed), throws an uncaught error, or the browser reports a Content-Security-Policy violation, unless the message contains a text of `ignored-errors`;
 - neither a `main` landmark nor an `h1` is visible;
 - on a mobile device, the page is wider than the screen (`document.documentElement.scrollWidth` above `clientWidth`);
 - a text from `expected-texts` is not visible (the same texts are looked for on every page).
 
-On the first device only, since the result does not depend on the browser:
+On the first device only (Desktop Chrome by default), since one engine is enough for them; the report marks those tests with a `single-device checks` annotation and the axe failure names the device:
 
-- [axe](https://github.com/dequelabs/axe-core) finds a `serious` or `critical` accessibility violation;
+- [axe](https://github.com/dequelabs/axe-core) finds a `serious` or `critical` accessibility violation; the failure lists each element's selector and axe's summary, such as the measured contrast ratio and colours. axe runs with `prefers-reduced-motion: reduce` emulated, so a site that honours it is judged on its final colours, not on a fade-in caught half way (Playwright's `animations: 'disabled'` applies to screenshots only);
 - a same-origin link of the page answers a HEAD request with 4xx or 5xx (a GET when the server refuses HEAD). Links are deduplicated without their fragment, at most `link-limit` per page, and redirects are not followed.
 
 | Input                            | Default |                                                                                                                             |
@@ -66,7 +69,8 @@ On the first device only, since the result does not depend on the browser:
 | `devices`                        | five    | Playwright devices, one per line                                                                                            |
 | `ignored-errors`                 | `''`    | console and uncaught error texts to ignore, one per line                                                                    |
 | `link-limit`                     | `50`    | same-origin links checked per page; `0` checks none                                                                         |
-| `start-command`                  | `''`    | command that serves a local build at the first `base-urls`; empty checks deployed sites                                     |
+| `start-command`                  | `''`    | command that serves a local build at `start-url` (or the first `base-urls`); empty checks deployed sites                   |
+| `start-url`                      | `''`    | plain-HTTP address `start-command` serves; set, the job serves it over HTTPS at the first `base-urls`                      |
 | `build-script`                   | `''`    | package script that builds the site before `start-command`                                                                  |
 | `runtime`, `node-version-file`, `working-directory`, `env` | `bun`, `''`, `.`, `''` | how the local build is installed, built (`env` as `KEY=value` lines) and started                  |
 

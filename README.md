@@ -253,7 +253,9 @@ jobs:
 ```
 
 - The secrets live in the environment (`environment`, default `Production`). GitHub hands an environment secret to a called workflow only under its own name, so they are called `DO_HOST`, `DO_KNOWN_HOSTS`, `KAMAL_SSH_KEY` and, with `cloudflare-zone-id` and `cloudflare-purge-hosts`, `CLOUDFLARE_PURGE_TOKEN`.
-- The repository's `ci.yml` has a `workflow_call` trigger and builds its image on pull requests only; on `main` the `image` job builds when the pull request's image cannot be reused. The `ci` job grants what `ci.yml`'s jobs request, because GitHub checks that before it runs anything.
+- The repository's `ci.yml` has a `workflow_call` trigger and builds its image on pull requests; on `main` the `image` job builds when the pull request's image cannot be reused, for example after merging a branch that was behind. The `ci` job grants what `ci.yml`'s jobs request, because GitHub checks that before it runs anything.
+- A Dockerfile other than `Dockerfile` at the root is named with `file` (the build context stays the root), for example `file: remote/Dockerfile`. A `<file>.dockerignore` next to it is honoured, as BuildKit does.
+- The `image` job runs no app-specific test of the image it builds on `main`. A repository whose pull-request image job starts the container and smoke-tests it (`docker run`, then Hurl or a script) keeps that test in front of every deploy by running the same job on `main` too: `if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'`, pushing when the event is a push or a same-repository pull request. On `main` that job finds the pull request's image by tree and does nothing, or builds, tests, pushes and attests the tree tag itself; the `image` job then finds that image and only promotes it, and a failed test fails `ci` and so stops the deploy.
 - Checks after the deploy, such as warming a cache, are a job of the caller that `needs: deploy` and reads the `deployed` output.
 - An app that deploys several images with a migration step in between, or that rebuilds on every deploy, keeps its own workflow on the `image-tag`, `ssh` and `kamal` actions.
 
