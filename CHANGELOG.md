@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.3.2](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.1...v6.3.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** route only HTTP(S) requests through the header route, so WebKit blob URLs load ([#179](https://github.com/Jubstaaa/deploy-actions/issues/179)) ([f49fe98](https://github.com/Jubstaaa/deploy-actions/commit/f49fe9894aa0b878aa0dad43d50c51702a368744))
+
 ## [6.3.1](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.0...v6.3.1) (2026-12-09)
 
 
