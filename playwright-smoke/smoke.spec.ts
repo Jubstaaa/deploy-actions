@@ -107,7 +107,9 @@ for (const baseUrl of baseUrls) {
             const firstProject = testInfo.project.name === testInfo.config.projects[0]?.name;
             const problems: string[] = [];
             if (headerName && headerValue) {
-                await page.route('**/*', async (route) => {
+                // HTTP(S) only: WebKit also routes blob: URLs, whose origin is the page's,
+                // and route.fetch cannot load them.
+                await page.route(/^https?:\/\//, async (route) => {
                     const request = route.request();
                     const chain = redirectChain(request);
                     if (!chain.some(inBase)) return route.continue();

@@ -61,6 +61,13 @@ createServer((request, response) => {
         response.end(page.replace('</main>', "</main><script>fetch('/moved').then((r) => { if (!r.ok) console.error('fetch ' + r.status); });</script>"));
         return;
     }
+    // A page that loads a blob: URL. WebKit sends it through page.route, and its
+    // origin is the page's, so the header route must leave non-HTTP schemes alone.
+    if (request.url === '/blob' && allowed) {
+        response.writeHead(200, { 'content-type': 'text/html' });
+        response.end(page.replace('</main>', "</main><script>fetch(URL.createObjectURL(new Blob(['ok']))).then((r) => r.text()).then((text) => { if (text !== 'ok') console.error('blob ' + text); }, (error) => console.error('blob ' + error));</script>"));
+        return;
+    }
     if (request.url === '/moved' && allowed) {
         response.writeHead(307, { location: '/moved-here' });
         response.end();

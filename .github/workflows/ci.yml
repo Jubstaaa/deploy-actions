@@ -114,9 +114,9 @@ jobs:
             - uses: ./setup-runtime
               with:
                   working-directory: playwright-smoke
-            - name: Install Chromium and Firefox
+            - name: Install Chromium, Firefox and WebKit
               working-directory: playwright-smoke
-              run: bunx playwright install --with-deps chromium firefox
+              run: bunx playwright install --with-deps chromium firefox webkit
             - name: Start a server that answers 403 without the header
               env:
                   EXPECTED_TOKEN: fixture-token
@@ -133,6 +133,14 @@ jobs:
               working-directory: playwright-smoke
               env:
                   SMOKE_DEVICES: Desktop Firefox
+                  SMOKE_HEADER_NAME: x-smoke-token
+                  SMOKE_HEADER_VALUE: fixture-token
+              run: bun run test --retries 0
+            - name: Passes in WebKit on a page that loads a blob URL
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_DEVICES: Desktop Safari
+                  SMOKE_PATHS: /blob
                   SMOKE_HEADER_NAME: x-smoke-token
                   SMOKE_HEADER_VALUE: fixture-token
               run: bun run test --retries 0
