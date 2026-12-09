@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import * as zlib from 'node:zlib';
 
 const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Header fixture</title></head><body><main><h1>Header fixture</h1></main></body></html>';
 let otherOriginSawHeader = false;
@@ -68,6 +69,14 @@ createServer((request, response) => {
     if (request.url === '/redirect' && allowed) {
         response.writeHead(302, { location: 'http://127.0.0.1:8788/landing' });
         response.end();
+        return;
+    }
+    // Like Cloudflare, answer zstd when the request offers it, so a browser that
+    // offers zstd (Firefox) only renders the page if the smoke decodes it. Older
+    // Node has no zstd; the header job runs this server with Bun, which has it.
+    if (allowed && zlib.zstdCompressSync && /\bzstd\b/.test(request.headers['accept-encoding'] ?? '')) {
+        response.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'zstd' });
+        response.end(zlib.zstdCompressSync(page));
         return;
     }
     response.writeHead(allowed ? 200 : 403, { 'content-type': 'text/html' });

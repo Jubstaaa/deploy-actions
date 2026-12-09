@@ -86,6 +86,14 @@ jobs:
                 LIGHTHOUSE_ENV_PROBE=passed
             start-command: python3 -m http.server 3000 --directory out
 
+    playwright-smoke-deployed:
+        uses: ./.github/workflows/playwright-smoke.yml
+        with:
+            base-urls: https://example.com
+            wait-for-url: 10
+            devices: Desktop Chrome
+            link-limit: 0
+
     playwright-smoke-header:
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -100,14 +108,14 @@ jobs:
             - uses: ./setup-runtime
               with:
                   working-directory: playwright-smoke
-            - name: Install Chromium
+            - name: Install Chromium and Firefox
               working-directory: playwright-smoke
-              run: bunx playwright install --with-deps chromium
+              run: bunx playwright install --with-deps chromium firefox
             - name: Start a server that answers 403 without the header
               env:
                   EXPECTED_TOKEN: fixture-token
               run: |
-                  node test/fixtures/smoke-header/server.mjs &
+                  bun test/fixtures/smoke-header/server.mjs &
                   curl -fsS -o /dev/null -H "x-smoke-token: $EXPECTED_TOKEN" --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/
             - name: Passes with the header
               working-directory: playwright-smoke
@@ -115,6 +123,13 @@ jobs:
                   SMOKE_HEADER_NAME: x-smoke-token
                   SMOKE_HEADER_VALUE: fixture-token
               run: bun run test
+            - name: Passes in Firefox, which offers zstd
+              working-directory: playwright-smoke
+              env:
+                  SMOKE_DEVICES: Desktop Firefox
+                  SMOKE_HEADER_NAME: x-smoke-token
+                  SMOKE_HEADER_VALUE: fixture-token
+              run: bun run test --retries 0
             - name: Fails without it
               working-directory: playwright-smoke
               run: '! bun run test --retries 0'
@@ -370,7 +385,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-deployed, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
