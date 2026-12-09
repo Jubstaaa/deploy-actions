@@ -54,7 +54,7 @@ Every origin is opened on every path on every device. The checks start after the
 
 On the first device only (Desktop Chrome by default), since one engine is enough for them; the report marks those tests with a `single-device checks` annotation and the axe failure names the device:
 
-- [axe](https://github.com/dequelabs/axe-core) finds a `serious` or `critical` accessibility violation; the failure lists each element's selector and axe's summary, such as the measured contrast ratio and colours;
+- [axe](https://github.com/dequelabs/axe-core) finds a `serious` or `critical` accessibility violation; the failure lists each element's selector and axe's summary, such as the measured contrast ratio and colours. axe runs with `prefers-reduced-motion: reduce` emulated, so a site that honours it is judged on its final colours, not on a fade-in caught half way (Playwright's `animations: 'disabled'` applies to screenshots only);
 - a same-origin link of the page answers a HEAD request with 4xx or 5xx (a GET when the server refuses HEAD). Links are deduplicated without their fragment, at most `link-limit` per page, and redirects are not followed.
 
 | Input                            | Default |                                                                                                                             |

@@ -182,6 +182,9 @@ for (const baseUrl of baseUrls) {
 
             if (firstProject) {
                 testInfo.annotations.push({ type: 'single-device checks', description: `axe and the same-origin link check run on ${testInfo.project.name} only` });
+                // Contrast is judged on the final colours: a fade-in caught half way, or a
+                // scroll-driven one that never ends, measures text at partial opacity.
+                await page.emulateMedia({ reducedMotion: 'reduce' });
                 const { violations } = await new AxeBuilder({ page }).analyze();
                 const blocking = violations.filter((violation) => blockingImpacts.includes(violation.impact ?? ''));
                 expect(blocking.flatMap(describeViolation), `axe violations (${testInfo.project.name} only)`).toEqual([]);
