@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.2.1...v6.3.0) (2026-12-09)
+
+
+### Features
+
+* serve the local smoke build over HTTPS and name the Dockerfile of kamal-deploy ([#175](https://github.com/Jubstaaa/deploy-actions/issues/175)) ([1480a03](https://github.com/Jubstaaa/deploy-actions/commit/1480a03cbae00794f34ca6c89ff0ee67cd056d0a))
+
 ## [6.2.1](https://github.com/Jubstaaa/deploy-actions/compare/v6.2.0...v6.2.1) (2026-12-09)
 
 
