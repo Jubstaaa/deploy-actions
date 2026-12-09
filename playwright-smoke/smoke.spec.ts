@@ -99,6 +99,12 @@ const unexplainedFailedLoads = (failedLoads: { text: string; status: number }[],
     });
 };
 
+// The header route can still be fetching a late request (analytics, prefetch) when
+// the test ends; drop those handlers instead of failing a passed test on them.
+test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 for (const baseUrl of baseUrls) {
     for (const path of paths) {
         const url = new URL(path, baseUrl).href;
