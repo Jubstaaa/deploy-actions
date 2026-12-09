@@ -1,0 +1,13 @@
+# Serves the local build over HTTPS for the smoke: WebKit applies a CSP
+# upgrade-insecure-requests to http://localhost, so a plain-HTTP build of a site
+# that sends it loads no subresource in Safari. The certificate is a throwaway
+# one the job creates with openssl.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$SMOKE_TLS_ORIGIN} {
+	tls {$SMOKE_TLS_CERT} {$SMOKE_TLS_KEY}
+	reverse_proxy {$SMOKE_START_URL}
+}

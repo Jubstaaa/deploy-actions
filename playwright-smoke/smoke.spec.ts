@@ -57,6 +57,11 @@ const redirectChain = (request: Request) => {
     return urls;
 };
 
+type AxeViolation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
+
+const describeViolation = (violation: AxeViolation) =>
+    violation.nodes.map((node) => `${violation.id}: ${violation.help} at ${node.target.join(' ')}: ${node.failureSummary ?? ''}`);
+
 type CspViolation = { directive: string; blockedUri: string };
 
 const isInlineScriptViolation = (violation: CspViolation) =>
@@ -140,8 +145,10 @@ for (const baseUrl of baseUrls) {
             page.on('console', (message) => {
                 if (message.type() !== 'error' || isCspReport(message.text()) || isIgnored(message.text())) return;
                 const failedLoad = failedLoadStatus.exec(message.text());
-                if (failedLoad) failedLoads.push({ text: message.text(), status: Number(failedLoad[1]) });
-                else problems.push(`console: ${message.text()}`);
+                // A failed load names no URL in its text; its location says which request it was.
+                const text = message.text().startsWith('Failed to load resource') ? `${message.text()} ${message.location().url}` : message.text();
+                if (failedLoad) failedLoads.push({ text, status: Number(failedLoad[1]) });
+                else problems.push(`console: ${text}`);
             });
             page.on('pageerror', (error) => {
                 if (!isIgnored(error.message)) problems.push(`uncaught: ${error.message}`);
@@ -160,8 +167,8 @@ for (const baseUrl of baseUrls) {
                 throw error;
             });
             expect(new URL(page.url()).origin, 'final origin').toBe(new URL(url).origin);
+            // goto resolves with the last response of a redirect chain, after the load event.
             expect(response?.status(), 'HTTP status').toBe(200);
-            await page.waitForLoadState('networkidle');
 
             await expect(page.locator('main:visible, [role="main"]:visible, h1:visible').first(), 'main landmark or h1').toBeVisible();
             if (isMobile) {
@@ -174,9 +181,10 @@ for (const baseUrl of baseUrls) {
             }
 
             if (firstProject) {
+                testInfo.annotations.push({ type: 'single-device checks', description: `axe and the same-origin link check run on ${testInfo.project.name} only` });
                 const { violations } = await new AxeBuilder({ page }).analyze();
                 const blocking = violations.filter((violation) => blockingImpacts.includes(violation.impact ?? ''));
-                expect(blocking.map((violation) => `${violation.id}: ${violation.help}`), 'axe violations').toEqual([]);
+                expect(blocking.flatMap(describeViolation), `axe violations (${testInfo.project.name} only)`).toEqual([]);
                 expect(await brokenLinks(page.request, await sameOriginLinks(page)), 'same-origin links').toEqual([]);
             }
             for (const failedLoad of unexplainedFailedLoads(failedLoads, answers)) problems.push(`console: ${failedLoad.text}`);

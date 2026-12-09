@@ -1,0 +1,8 @@
+{
+    "name": "smoke-local-fixture",
+    "private": true,
+    "scripts": {
+        "build": "test \"$SMOKE_ENV_PROBE\" = passed && rm -rf out && cp -R pages out"
+    },
+    "packageManager": "bun@1.4.4"
+}
