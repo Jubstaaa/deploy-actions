@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.3.1](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.0...v6.3.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **cloudflare-rollback:** share cloudflare-deploy's concurrency group ([#177](https://github.com/Jubstaaa/deploy-actions/issues/177)) ([94fc2f7](https://github.com/Jubstaaa/deploy-actions/commit/94fc2f72e169ab502fa25b9665df0bff1461546c))
+
 ## [6.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.2.1...v6.3.0) (2026-12-09)
 
 
