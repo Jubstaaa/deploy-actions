@@ -8,7 +8,7 @@ Composite GitHub Actions and reusable workflows shared by my apps and sites, so 
 flowchart LR
     pr[Pull request] --> title[pr-title]
     pr --> gate[quality-gate or doctor]
-    pr --> lh[lighthouse, playwright-visual]
+    pr --> lh[lighthouse, playwright-smoke]
     main[Push to main] --> rp[release-please]
     main --> ci[Repository CI]
     ci --> kd[kamal-deploy]
@@ -80,9 +80,9 @@ jobs:
 
 With `build-script: ''` nothing is built and the config points at a deployed site, for a scheduled audit of production; route its failures to an issue with `deploy-alert`. `output-path` is no longer used and is accepted so existing callers keep working.
 
-### `playwright-smoke`, `playwright-visual`, `chrome-web-store`, `cloudflare`, `cloudflare-rollback`
+### `playwright-smoke`, `chrome-web-store`, `cloudflare`, `cloudflare-rollback`
 
-Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens every page in Chromium, Firefox and WebKit at desktop and mobile sizes, against a local build on a pull request (the replacement for `playwright-visual`) or the deployed site after a deploy, [playwright-visual](playwright-visual/README.md) compares a pull request's screenshots with committed references, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
+Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens every page in Chromium, Firefox and WebKit at desktop and mobile sizes, against a local build on a pull request or the deployed site after a deploy, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
 
 ### `ssh`
 
