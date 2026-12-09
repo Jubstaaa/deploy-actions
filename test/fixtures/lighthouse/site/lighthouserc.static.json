@@ -1,8 +1,0 @@
-{
-    "ci": {
-        "collect": {
-            "staticDistDir": "out",
-            "url": ["http://localhost/", "http://localhost/about.html"]
-        }
-    }
-}
