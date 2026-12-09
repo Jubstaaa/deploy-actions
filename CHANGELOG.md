@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.2.1](https://github.com/Jubstaaa/deploy-actions/compare/v6.2.0...v6.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** run the wait step in bash and let the header route negotiate its own encoding ([#172](https://github.com/Jubstaaa/deploy-actions/issues/172)) ([9f7bbf7](https://github.com/Jubstaaa/deploy-actions/commit/9f7bbf7c15d29f4e76f21d8b36ef79e49f58d1c7))
+
 ## [6.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.1.0...v6.2.0) (2026-12-08)
 
 
