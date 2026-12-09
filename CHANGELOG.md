@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [6.3.3](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.2...v6.3.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** drop the header route after each test, so a late request cannot fail a passed test ([#181](https://github.com/Jubstaaa/deploy-actions/issues/181)) ([9da0d7c](https://github.com/Jubstaaa/deploy-actions/commit/9da0d7c7d5b1a739c362d5c676b0a692640a48d9))
+
 ## [6.3.2](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.1...v6.3.2) (2026-12-09)
 
 
