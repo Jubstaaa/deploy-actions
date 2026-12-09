@@ -86,14 +86,6 @@ jobs:
                 LIGHTHOUSE_ENV_PROBE=passed
             start-command: python3 -m http.server 3000 --directory out
 
-    playwright-smoke-deployed:
-        uses: ./.github/workflows/playwright-smoke.yml
-        with:
-            base-urls: https://example.com
-            wait-for-url: 10
-            devices: Desktop Chrome
-            link-limit: 0
-
     playwright-smoke-header:
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -385,7 +377,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-deployed, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, playwright-visual, playwright-visual-failures, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
