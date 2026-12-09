@@ -14,6 +14,17 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.3...v7.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the playwright-visual action and workflow, which no repository uses ([#183](https://github.com/Jubstaaa/deploy-actions/issues/183))
+
+### Features
+
+* remove the playwright-visual action and workflow, which no repository uses ([#183](https://github.com/Jubstaaa/deploy-actions/issues/183)) ([c391cc4](https://github.com/Jubstaaa/deploy-actions/commit/c391cc4490622f2fe47e4c254b35db88e7b3860a))
+
 ## [6.3.3](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.2...v6.3.3) (2026-12-09)
 
 
