@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.0.2](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.1...v7.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** run axe once the page's own requests have settled, so a request ending mid-run cannot fail it ([#190](https://github.com/Jubstaaa/deploy-actions/issues/190)) ([34b8200](https://github.com/Jubstaaa/deploy-actions/commit/34b8200bf89af41f12561a3f5f76e4ab50a9bc4d))
+
 ## [7.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.0...v7.0.1) (2026-12-10)
 
 
