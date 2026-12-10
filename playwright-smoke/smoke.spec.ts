@@ -68,6 +68,22 @@ const redirectChain = (request: Request) => {
     return urls;
 };
 
+// axe reads an element's attributes and its colours at different moments of one run,
+// so a fetch of the page's own that ends mid-run (a Refresh button leaving its disabled,
+// half-transparent state) gets judged on a mix of two states the page never showed at
+// once. axe therefore waits for the page's own fetch and XHR requests to finish, up to
+// settleLimitMs, and for two frames in which the framework renders their result. Third-
+// party frames such as Turnstile never go quiet and are not waited for; at the limit
+// axe runs anyway, on whatever the page shows then.
+const settleLimitMs = 5_000;
+const isOwnDataRequest = (request: Request) => ['fetch', 'xhr'].includes(request.resourceType()) && inBase(request.url());
+
+const settle = async (page: Page, pending: Set<Request>) => {
+    const deadline = Date.now() + settleLimitMs;
+    while (pending.size > 0 && Date.now() < deadline) await page.waitForTimeout(50);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+};
+
 type AxeViolation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
 
 const describeViolation = (violation: AxeViolation) =>
@@ -161,6 +177,13 @@ for (const baseUrl of baseUrls) {
             const answers: Answer[] = [];
             const failedLoads: { text: string; status: number }[] = [];
             page.on('response', (answer) => answers.push({ status: answer.status(), url: answer.url() }));
+            const pendingDataRequests = new Set<Request>();
+            page.on('request', (request) => {
+                if (isOwnDataRequest(request)) pendingDataRequests.add(request);
+            });
+            for (const settled of ['requestfinished', 'requestfailed'] as const) {
+                page.on(settled, (request) => pendingDataRequests.delete(request));
+            }
             page.on('console', (message) => {
                 if (message.type() !== 'error' || isCspReport(message.text()) || isIgnored(message.text())) return;
                 const failedLoad = failedLoadStatus.exec(message.text());
@@ -205,6 +228,7 @@ for (const baseUrl of baseUrls) {
                 // Contrast is judged on the final colours: a fade-in caught half way, or a
                 // scroll-driven one that never ends, measures text at partial opacity.
                 await page.emulateMedia({ reducedMotion: 'reduce' });
+                await settle(page, pendingDataRequests);
                 const { violations } = await new AxeBuilder({ page }).analyze();
                 const blocking = violations.filter((violation) => blockingImpacts.includes(violation.impact ?? ''));
                 expect(blocking.flatMap(describeViolation), `axe violations (${testInfo.project.name} only)`).toEqual([]);

@@ -20,6 +20,11 @@ const checkPages = {
     '/links-broken': plainPage('<main><h1>Links</h1><a href="/Other/Thing">missing</a></main>'),
     '/wide': plainPage('<main><h1>Wide</h1><div style="width: 2000px">wide</div></main>'),
     '/no-heading': plainPage('<div>No landmark and no heading</div>'),
+    '/low-contrast': plainPage('<main><h1>Contrast</h1><p style="color: #b0b0b0">Text a visitor can hardly read</p></main>'),
+    // Like a dashboard's Refresh button: disabled and half transparent until its data arrives.
+    '/settles-late': plainPage(
+        `<main><h1>Settles late</h1><button id="refresh" disabled style="color: #0a0a0a; background: #fff; transition: opacity 150ms">Refresh</button><style>#refresh:disabled { opacity: 0.5 }</style></main><script>fetch('/slow-data').then(() => { document.getElementById('refresh').disabled = false; });</script>`,
+    ),
     '/known-noise': plainPage("<main><h1>Noise</h1></main><script>console.error('known third-party noise')</script>"),
 };
 const statusScripts = {
@@ -28,7 +33,14 @@ const statusScripts = {
 };
 
 createServer((request, response) => {
-    if (request.url === '/Users/Profile') {
+    if (request.url === '/slow-data') {
+        setTimeout(() => {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end('{}');
+        }, 1500);
+        return;
+    }
+        if (request.url === '/Users/Profile') {
         response.writeHead(401, { 'content-type': 'application/json' });
         response.end('{}');
         return;
