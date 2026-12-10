@@ -289,6 +289,12 @@ jobs:
                   if SMOKE_PATHS=/wide SMOKE_DEVICES='Pixel 7' bun run test --retries 0; then exit 1; fi
                   if SMOKE_PATHS=/known-noise bun run test --retries 0; then exit 1; fi
                   SMOKE_PATHS=/known-noise SMOKE_IGNORED_ERRORS='known third-party' bun run test --retries 0
+            - name: axe judges the settled page, and real low contrast still fails
+              working-directory: playwright-smoke
+              run: |
+                  SMOKE_PATHS=/settles-late bun run test --retries 0
+                  if SMOKE_PATHS=/low-contrast bun run test --retries 0 > contrast.log 2>&1; then exit 1; fi
+                  grep -F 'color-contrast' contrast.log
 
     setup-alint:
         runs-on: ubuntu-latest
