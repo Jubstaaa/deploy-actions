@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type APIRequestContext, type Page, type Request } from '@playwright/test';
+import { expect, test, type APIRequestContext, type ConsoleMessage, type Page, type Request } from '@playwright/test';
 
 const lines = (name: string, fallback: string[] = []) => {
     const values = (process.env[name] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
@@ -14,6 +14,10 @@ const headerName = process.env.SMOKE_HEADER_NAME ?? '';
 const headerValue = process.env.SMOKE_HEADER_VALUE ?? '';
 const ignorePlatformCsp = process.env.SMOKE_IGNORE_PLATFORM_CSP === 'true';
 const platformScriptMarkers = ['__CF$cv$params', 'challenge-platform'];
+const ignoreChallengeFrames = process.env.SMOKE_IGNORE_CHALLENGE_FRAMES !== 'false';
+// Bot-challenge widgets run their own script in their own frame, and Turnstile's logs
+// devtools-detection lines such as `%c%d font-size:0;color:transparent NaN` as errors.
+const challengeOrigins = new Set(['https://challenges.cloudflare.com']);
 const expectedStatuses = lines('SMOKE_EXPECTED_STATUSES').map((line) => {
     const separator = line.indexOf(':');
     return { status: Number(line.slice(0, separator)), pathSuffix: line.slice(separator + 1) };
@@ -26,6 +30,13 @@ const baseOrigins = new Set(baseUrls.map((baseUrl) => new URL(baseUrl).origin));
 const inBase = (requestUrl: string) => baseOrigins.has(new URL(requestUrl).origin);
 const isIgnored = (text: string) => ignoredErrors.some((ignored) => text.includes(ignored));
 const isCspReport = (text: string) => /Content[- ]Security[- ]Policy/i.test(text);
+// The source is the script that logged the message, so a page that logs the same text
+// itself still fails. A failed load is excluded: its location is the resource that
+// failed, and the site's own widget script on that origin failing is a real problem.
+const fromChallengeFrame = (message: ConsoleMessage) => {
+    const source = message.location().url;
+    return ignoreChallengeFrames && URL.canParse(source) && challengeOrigins.has(new URL(source).origin);
+};
 
 const sameOriginLinks = async (page: Page) => {
     const origin = new URL(page.url()).origin;
@@ -153,6 +164,7 @@ for (const baseUrl of baseUrls) {
             page.on('console', (message) => {
                 if (message.type() !== 'error' || isCspReport(message.text()) || isIgnored(message.text())) return;
                 const failedLoad = failedLoadStatus.exec(message.text());
+                if (!failedLoad && fromChallengeFrame(message)) return;
                 // A failed load names no URL in its text; its location says which request it was.
                 const text = message.text().startsWith('Failed to load resource') ? `${message.text()} ${message.location().url}` : message.text();
                 if (failedLoad) failedLoads.push({ text, status: Number(failedLoad[1]) });

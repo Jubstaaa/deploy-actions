@@ -205,6 +205,47 @@ jobs:
                   export SMOKE_PATHS
                   if bun run test --retries 0; then exit 1; fi
 
+    playwright-smoke-challenge:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            SMOKE_BASE_URLS: http://127.0.0.1:8787
+            SMOKE_DEVICES: Desktop Chrome
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./setup-runtime
+              with:
+                  working-directory: playwright-smoke
+            - name: Install Chromium and the NSS tools
+              working-directory: playwright-smoke
+              run: |
+                  bunx playwright install --with-deps chromium
+                  sudo apt-get install -y -qq --no-install-recommends libnss3-tools
+            - name: Serve a challenge frame at challenges.cloudflare.com from this runner
+              run: |
+                  dir="$RUNNER_TEMP/challenge-tls"
+                  mkdir -p "$dir" "$HOME/.pki/nssdb"
+                  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=challenges.cloudflare.com \
+                      -addext 'subjectAltName=DNS:challenges.cloudflare.com' \
+                      -keyout "$dir/key.pem" -out "$dir/cert.pem" 2> /dev/null
+                  certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password 2> /dev/null || true
+                  certutil -d "sql:$HOME/.pki/nssdb" -A -t 'C,,' -n challenge-fixture -i "$dir/cert.pem"
+                  echo '127.0.0.1 challenges.cloudflare.com' | sudo tee -a /etc/hosts
+                  sudo TLS_CERT="$dir/cert.pem" TLS_KEY="$dir/key.pem" "$(command -v node)" test/fixtures/smoke-challenge/server.mjs &
+                  curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-connrefused --cacert "$dir/cert.pem" https://challenges.cloudflare.com/frame
+                  curl -fsS -o /dev/null --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/challenge-frame
+            - name: Console errors of the challenge frame are ignored by default, and only those
+              working-directory: playwright-smoke
+              run: |
+                  SMOKE_PATHS=/challenge-frame bun run test --retries 0
+                  # Off, the run fails on the frame's own lines, which proves the frame loaded and logged.
+                  if SMOKE_PATHS=/challenge-frame SMOKE_IGNORE_CHALLENGE_FRAMES=false bun run test --retries 0 > off.log 2>&1; then exit 1; fi
+                  grep -F 'console: %c%d font-size:0;color:transparent NaN' off.log
+                  if SMOKE_PATHS=/challenge-page bun run test --retries 0 > page.log 2>&1; then exit 1; fi
+                  grep -F 'console: %c%d font-size:0;color:transparent NaN' page.log
+
     playwright-smoke-expectations:
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -353,7 +394,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:

@@ -23,6 +23,10 @@ on:
                 description: 'Ignore the Content-Security-Policy violation caused by the inline script Cloudflare JS Detections injects at the edge (one per such script found on the page). Every other violation still fails.'
                 type: boolean
                 default: false
+            ignore-challenge-frames:
+                description: 'Ignore console errors logged by the script of a known bot-challenge frame (challenges.cloudflare.com, the Cloudflare Turnstile widget), judged by the source of the message, not its text. Failed loads and every message the site logs itself still fail.'
+                type: boolean
+                default: true
             expected-statuses:
                 description: 'Responses that are expected, one status:path-suffix per line, for example 401:/Users/Profile. Chromium logs a failed load as a console error; each such response that really occurred excuses one console line of that status. Every other console error still fails.'
                 type: string
@@ -187,6 +191,7 @@ jobs:
                   SMOKE_PATHS: ${{ inputs.paths }}
                   SMOKE_EXPECTED_TEXTS: ${{ inputs.expected-texts }}
                   SMOKE_IGNORE_PLATFORM_CSP: ${{ inputs.ignore-platform-csp-violations }}
+                  SMOKE_IGNORE_CHALLENGE_FRAMES: ${{ inputs.ignore-challenge-frames }}
                   SMOKE_EXPECTED_STATUSES: ${{ inputs.expected-statuses }}
                   SMOKE_HEADER_NAME: ${{ inputs.header-name }}
                   SMOKE_HEADER_VALUE: ${{ secrets.header-value }}
