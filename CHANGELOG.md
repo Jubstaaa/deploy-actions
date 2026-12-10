@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.0...v7.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** ignore console errors that the Cloudflare Turnstile frame logs, judged by their source ([#187](https://github.com/Jubstaaa/deploy-actions/issues/187)) ([0caf417](https://github.com/Jubstaaa/deploy-actions/commit/0caf4177ae8071eb4b411bb01da22a0925813709))
+
 ## [7.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v6.3.3...v7.0.0) (2026-12-09)
 
 
