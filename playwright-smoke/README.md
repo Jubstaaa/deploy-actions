@@ -47,7 +47,7 @@ A newer run for the same caller workflow, branch and `base-urls` cancels the one
 Every origin is opened on every path on every device. The checks start after the page's `load` event and do not wait for the network to go quiet, which a page with a third-party widget such as Cloudflare Turnstile never does; the visibility checks retry for up to five seconds. A page fails the job when:
 
 - the response status is not 200, judged on the last response when the page redirects (a locale redirect from `/` to `/en` is fine);
-- the page logs a console error (a failed load names the URL that failed), throws an uncaught error, or the browser reports a Content-Security-Policy violation, unless the message contains a text of `ignored-errors`;
+- the page logs a console error (a failed load names the URL that failed), throws an uncaught error, or the browser reports a Content-Security-Policy violation, unless the message contains a text of `ignored-errors` or comes from a bot-challenge frame (see `ignore-challenge-frames`);
 - neither a `main` landmark nor an `h1` is visible;
 - on a mobile device, the page is wider than the screen (`document.documentElement.scrollWidth` above `clientWidth`);
 - a text from `expected-texts` is not visible (the same texts are looked for on every page).
@@ -63,6 +63,7 @@ On the first device only (Desktop Chrome by default), since one engine is enough
 | `paths`                          | `/`     | paths opened on every origin, one per line                                                                                  |
 | `expected-texts`                 | `''`    | texts that must be visible, one per line                                                                                    |
 | `wait-for-url`                   | `0`     | seconds to keep retrying each origin before the browser starts, for a deploy that is still coming up                        |
+| `ignore-challenge-frames`        | `true`  | ignore console errors logged by the script of a known bot-challenge frame, such as Cloudflare Turnstile (see below)         |
 | `ignore-platform-csp-violations` | `false` | ignore the CSP violation caused by the inline script Cloudflare JS Detections injects at the edge (see below)               |
 | `expected-statuses`              | `''`    | responses that are expected, one `status:path-suffix` per line, so their console error does not fail the run (see below)    |
 | `header-name`                    | `''`    | name of a request header to send, with the `header-value` secret, for a host that lets a secret header past a bot challenge |
@@ -75,6 +76,8 @@ On the first device only (Desktop Chrome by default), since one engine is enough
 | `runtime`, `node-version-file`, `working-directory`, `env` | `bun`, `''`, `.`, `''` | how the local build is installed, built (`env` as `KEY=value` lines) and started                  |
 
 **`ignore-platform-csp-violations`.** A site behind Cloudflare with JS Detections on gets an inline script added at the edge (it contains `__CF$cv$params` and `challenge-platform`), which a strict `script-src 'self'` blocks, so every run reported a CSP violation the site's own code does not cause. With the input on, one inline `script-src` violation is ignored for each such script found in the page; Chromium names no source for a blocked inline script (the sample is empty without `report-sample`), so the match is made against the page's inline scripts instead. A second blocked inline script, or any other violation or console error, still fails the run. Turn it on only for hosts that Cloudflare fronts with JS Detections.
+
+**`ignore-challenge-frames`.** The Cloudflare Turnstile widget runs in an iframe from `challenges.cloudflare.com` and logs devtools-detection lines such as `%c%d font-size:0;color:transparent NaN` and `%c%o font-size:0;color:transparent {}` as console errors, in Chromium, so a page with a Turnstile form failed on output the site does not produce. The smoke attributes each console message to the script that logged it (Playwright's `message.location().url`) and, with the input on (the default), drops an error whose source is on a known challenge origin; the list holds `https://challenges.cloudflare.com` only. The match is on the source, never the text, so the same line logged by the site's own script still fails. A `Failed to load resource` line is never dropped this way, since its location is the resource that failed, not the script that logged it: the site's own `turnstile/v0/api.js` failing to load is a real problem. Set the input to `false` to see the widget's output.
 
 **`expected-statuses`.** A page may correctly receive an error status, for example a logged-out dashboard that calls `GET /Users/Profile` and gets 401, and Chromium logs that as the console error `Failed to load resource: the server responded with a status of 401` (WebKit logs the same line; Firefox logs none). Declare it with one `status:path-suffix` per line:
 
