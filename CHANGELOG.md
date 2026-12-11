@@ -14,6 +14,18 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.3...v7.1.0) (2026-12-11)
+
+
+### Features
+
+* add image and npm-publish reusable workflows ([#195](https://github.com/Jubstaaa/deploy-actions/issues/195)) ([3418020](https://github.com/Jubstaaa/deploy-actions/commit/3418020aadbcf7d151662a3d2938c77d8826c142))
+
+
+### Bug Fixes
+
+* **release-please:** mint the App token with workflows write so a late release can tag an older commit ([#196](https://github.com/Jubstaaa/deploy-actions/issues/196)) ([42ca676](https://github.com/Jubstaaa/deploy-actions/commit/42ca676567ff85a4822f530d95508ea1df3a17ff))
+
 ## [7.0.3](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.2...v7.0.3) (2026-12-11)
 
 
