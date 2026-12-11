@@ -9,6 +9,8 @@ flowchart LR
     pr[Pull request] --> title[pr-title]
     pr --> gate[quality-gate or doctor]
     pr --> lh[lighthouse, playwright-smoke]
+    pr --> img[image]
+    main --> np[npm-publish]
     main[Push to main] --> rp[release-please]
     main --> ci[Repository CI]
     ci --> kd[kamal-deploy]
@@ -99,7 +101,7 @@ Writes an SSH config entry with a pinned host key, so a spoofed host is refused 
 
 ### `image-tag` and `kamal`
 
-Build once, deploy what was tested. Most apps call them through [`kamal-deploy`](#kamal-deploy-reusable-workflow). `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`). The pull request builds, scans and pushes that tag with `docker/build-push-action` and attests it with `actions/attest-build-provenance` (subject the pushed `digest`). A squash merge of an up-to-date branch has the same tree, so on main `image-tag` finds the image, and trusts it only if its provenance attestation verifies for this repository on a GitHub-hosted runner and the attested commit has exactly this tree. That commit comes from GitHub's OIDC token, not from the workflow, and its tree includes `.github/workflows`, so the workflow that signed is the one main would run itself. The signer must be a workflow of the repository or this repository's `kamal-deploy.yml`, which builds on main for its callers. The tag alone proves nothing: any workflow that can push to the registry could push it, including an action version a dependency update brings in. With `promote-to: ${{ github.sha }}` the verified digest gets the main commit's SHA as its tag, a name no pull request can know in advance, and that tag is what Kamal deploys. Main builds, scans and pushes the SHA tag itself when nothing verified exists, for example after merging a branch that was behind, or in a private repository without attestations. Images need the label `service=<kamal service>`, which Kamal checks.
+Build once, deploy what was tested. Most apps call them through [`kamal-deploy`](#kamal-deploy-reusable-workflow). `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`). The pull request builds, scans and pushes that tag with `docker/build-push-action` and attests it with `actions/attest-build-provenance` (subject the pushed `digest`). A squash merge of an up-to-date branch has the same tree, so on main `image-tag` finds the image, and trusts it only if its provenance attestation verifies for this repository on a GitHub-hosted runner and the attested commit has exactly this tree. That commit comes from GitHub's OIDC token, not from the workflow, and its tree includes `.github/workflows`, so the workflow that signed is the one main would run itself. The signer must be a workflow of the repository or this repository's `image.yml` or `kamal-deploy.yml`, which build for their callers. The tag alone proves nothing: any workflow that can push to the registry could push it, including an action version a dependency update brings in. With `promote-to: ${{ github.sha }}` the verified digest gets the main commit's SHA as its tag, a name no pull request can know in advance, and that tag is what Kamal deploys. Main builds, scans and pushes the SHA tag itself when nothing verified exists, for example after merging a branch that was behind, or in a private repository without attestations. Images need the label `service=<kamal service>`, which Kamal checks.
 
 ```yaml
 - id: image
@@ -172,6 +174,69 @@ Scans a built image with Trivy before it is pushed and reports fixable HIGH or C
   with:
     image: ghcr.io/me/myapp:candidate
 ```
+
+### `image` (reusable workflow)
+
+The pull-request image job: builds the Dockerfile, scans it with [`image-scan`](#image-scan) and, with `push: true`, pushes it under its git tree tag and attests it, so [`kamal-deploy`](#kamal-deploy-reusable-workflow) on main deploys this build (see [`image-tag`](#image-tag-and-kamal)). A tree that already has a verified image is not built again. Pull requests from forks build and scan without pushing. Keep the caller's job name `image` and list it in `check`.
+
+```yaml
+jobs:
+  image:
+    needs: gate
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: Jubstaaa/deploy-actions/.github/workflows/image.yml@<sha>
+    with:
+      image: ghcr.io/me/myapp
+      push: true
+```
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `image` | required | Image name without tag; without `push`, only the local name of the scanned build. |
+| `file` | `Dockerfile` | Dockerfile relative to the root, which is the build context. |
+| `build-args` | `''` | `KEY=value` lines. With `push` they must equal the `build-args` of `kamal-deploy`, because main deploys this build. Never secrets. |
+| `push` | `false` | Push and attest. Needs `packages: write`, `id-token: write` and `attestations: write`; scan only needs `contents: read`. |
+
+The output `tag` is the tree hash with `push` and the commit SHA without. The workflow declares no permissions, so a scan-only caller grants `contents: read` and nothing more. An image that must be started and smoke-tested before it is pushed keeps its own job with `image-tag`, `image-scan` and `actions/attest-build-provenance`.
+
+### `npm-publish` (reusable workflow)
+
+Publishes a package with npm trusted publishing and provenance, in two jobs: `pack` checks out the tag, refuses a tag that is not on main or whose version differs from `package.json` (and from every `version-files` manifest), installs, runs `scripts` and packs; `publish`, the only job with `id-token: write`, runs no project code. It asserts the tarball's version, skips a version already on npm, so a re-run is safe, and runs `npm publish <tarball> --provenance` with npm 11.5.1 or newer from `.node-version`. npm checks the trusted publisher against the calling workflow's file name and environment, so keep the caller's file and `environment` as the npm settings name them, and grant `id-token: write` on the calling job too.
+
+```yaml
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  npm:
+    permissions:
+      contents: read
+      id-token: write
+    uses: Jubstaaa/deploy-actions/.github/workflows/npm-publish.yml@<sha>
+    with:
+      tag: ${{ github.ref_name }}
+      environment: release
+      scripts: |
+        build
+```
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `tag` | `''` | Release tag, `v1.2.3`. Required unless `dry-run`. |
+| `runtime` | `bun` | `bun` or `node`, as in `quality-gate`. |
+| `working-directory` | `.` | Directory with `package.json`, the lockfile and `.node-version`. |
+| `scripts` | `''` | Package scripts run before `npm pack`, one per line. `npm pack` runs `prepack`; `prepublishOnly` never runs, so a build kept there goes here. |
+| `version-files` | `''` | JSON manifests whose `version` must equal the package version. |
+| `environment` | `''` | Environment of the `publish` job; empty runs it without one. |
+| `dry-run` | `false` | Pack and run `npm publish --dry-run`. |
+
+The output `published` is `true` only when this run published. The packed file list is in the job summary.
 
 ### `deploy-alert`
 

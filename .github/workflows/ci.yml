@@ -398,9 +398,29 @@ jobs:
             - name: The vulnerable image is in the report
               run: 'grep -qE "Total: [1-9]" "$RUNNER_TEMP/image-scan.txt"'
 
+    image:
+        uses: ./.github/workflows/image.yml
+        with:
+            image: image-fixture
+            file: test/fixtures/image/Dockerfile
+
+    npm-publish:
+        permissions:
+            contents: read
+            id-token: write
+        uses: ./.github/workflows/npm-publish.yml
+        with:
+            runtime: node
+            working-directory: test/fixtures/npm-publish
+            scripts: |
+                build
+            version-files: |
+                manifest.json
+            dry-run: true
+
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, image, npm-publish, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
