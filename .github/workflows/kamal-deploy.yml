@@ -18,7 +18,7 @@ on:
             ci-result:
                 description: "Result of the caller's CI job for this commit (needs.ci.result). Nothing is built or deployed unless it is success, or version is set; a failure still opens the alert issue."
                 type: string
-                default: success
+                required: true
             version:
                 description: 'Rollback: full 40-character SHA of an earlier commit on main whose image is deployed again. Empty deploys the pushed commit.'
                 type: string

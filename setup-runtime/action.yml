@@ -14,8 +14,9 @@ inputs:
     node-version-file:
         description: >-
             File setup-node reads the Node version from, relative to the repository root.
-            Defaults to <working-directory>/package.json for runtime node; with runtime
-            bun, Node is installed only when this is set.
+            Defaults to <working-directory>/.node-version when it exists, else
+            <working-directory>/package.json for runtime node; with runtime bun and no
+            .node-version, Node is not installed.
         required: false
         default: ''
     install:
@@ -48,10 +49,23 @@ runs:
           uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
           with:
               bun-version-file: ${{ inputs.working-directory }}/package.json
-        - if: inputs.runtime == 'node' || inputs.node-version-file != ''
+        - id: node
+          shell: bash
+          env:
+              RUNTIME: ${{ inputs.runtime }}
+              GIVEN: ${{ inputs.node-version-file }}
+              DIR: ${{ inputs.working-directory }}
+          run: |
+              if [ -n "$GIVEN" ]; then file="$GIVEN"
+              elif [ -f "$DIR/.node-version" ]; then file="$DIR/.node-version"
+              elif [ "$RUNTIME" = node ]; then file="$DIR/package.json"
+              else file=''
+              fi
+              echo "file=$file" >> "$GITHUB_OUTPUT"
+        - if: steps.node.outputs.file != ''
           uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
           with:
-              node-version-file: ${{ inputs.node-version-file || format('{0}/package.json', inputs.working-directory) }}
+              node-version-file: ${{ steps.node.outputs.file }}
         - if: inputs.install == 'true'
           shell: bash
           working-directory: ${{ inputs.working-directory }}

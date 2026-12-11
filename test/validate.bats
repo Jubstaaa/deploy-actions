@@ -15,6 +15,19 @@ check() {
     [ "$status" -eq 1 ]
 }
 
+@test "require_ssh_target accepts hostnames, IPs and login names and refuses injected lines" {
+    check require_ssh_target deploy.example.com deploy
+    [ "$status" -eq 0 ]
+    check require_ssh_target 203.0.113.7 root
+    [ "$status" -eq 0 ]
+    check require_ssh_target 2001:db8::1 deploy
+    [ "$status" -eq 0 ]
+    check require_ssh_target $'example.com\n  ProxyCommand sh' deploy
+    [ "$status" -eq 1 ]
+    check require_ssh_target example.com 'deploy evil'
+    [ "$status" -eq 1 ]
+}
+
 @test "require_digest_or_empty accepts empty and a sha256 digest only" {
     check require_digest_or_empty image-digest ''
     [ "$status" -eq 0 ]

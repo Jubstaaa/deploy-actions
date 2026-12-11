@@ -50,4 +50,4 @@ runs:
               PLATFORM: ${{ inputs.platform }}
               PROFILE: ${{ inputs.profile }}
               AUTO_SUBMIT: ${{ inputs.auto-submit }}
-          run: ${{ github.action_path }}/build.sh
+          run: "$GITHUB_ACTION_PATH/build.sh"
