@@ -17,6 +17,16 @@
             ],
             "datasourceTemplate": "npm",
             "depNameTemplate": "@jubstaa/config"
+        },
+        {
+            "customType": "regex",
+            "description": "Release binaries the gate downloads, marked with a renovate comment. Renovate bumps the version only: update the matching _SHA256 in the same pull request, or the checksum check fails.",
+            "managerFilePatterns": [
+                "/^\\.github/workflows/quality-gate\\.yml$/"
+            ],
+            "matchStrings": [
+                "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+\\w+_VERSION: (?<currentValue>\\S+)"
+            ]
         }
     ]
 }
