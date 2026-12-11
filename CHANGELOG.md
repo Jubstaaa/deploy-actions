@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.1.1](https://github.com/Jubstaaa/deploy-actions/compare/v7.1.0...v7.1.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **npm-publish:** read .node-version from a full checkout, which a working directory of . did not match ([#199](https://github.com/Jubstaaa/deploy-actions/issues/199)) ([64965ef](https://github.com/Jubstaaa/deploy-actions/commit/64965ef7a4ff3d9b4e334137eefb30274fd1801d))
+
 ## [7.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.3...v7.1.0) (2026-12-11)
 
 
