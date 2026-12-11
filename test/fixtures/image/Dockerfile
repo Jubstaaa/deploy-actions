@@ -1,1 +1,2 @@
 FROM hello-world:linux@sha256:5e22040d441e5fb3aed38368acbe8486b575d7018df38dbdfbc7311fbb2ef3a9
+USER 65532
