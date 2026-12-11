@@ -1,0 +1,8 @@
+{
+    "name": "@jubstaa/npm-publish-fixture",
+    "version": "0.0.0",
+    "files": ["index.js"],
+    "scripts": {
+        "build": "echo 'export default 1' > index.js"
+    }
+}

@@ -4,7 +4,7 @@ set -euo pipefail
 : "${IMAGE:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_OUTPUT:?}"
 
 tree=$(git rev-parse 'HEAD^{tree}')
-signers="^https://github\\.com/(${GITHUB_REPOSITORY//./\\.}/\\.github/workflows/|Jubstaaa/deploy-actions/\\.github/workflows/kamal-deploy\\.yml@)"
+signers="^https://github\\.com/(${GITHUB_REPOSITORY//./\\.}/\\.github/workflows/|Jubstaaa/deploy-actions/\\.github/workflows/(kamal-deploy|image)\\.yml@)"
 tag=${TAG:-$tree}
 found=false
 digest=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''

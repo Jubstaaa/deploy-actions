@@ -28,9 +28,9 @@ setup() {
     grep -qx "skopeo copy --quiet --all --preserve-digests docker://$IMAGE@$digest docker://$IMAGE:main-sha" "$FAKE_LOG"
 }
 
-@test "only this repository's workflows and the shared kamal-deploy workflow count as signers" {
+@test "only this repository's workflows and the shared kamal-deploy and image workflows count as signers" {
     FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree run "$script"
-    grep -qF '<--cert-identity-regex> <^https://github\.com/(owner/app/\.github/workflows/|Jubstaaa/deploy-actions/\.github/workflows/kamal-deploy\.yml@)>' "$FAKE_LOG"
+    grep -qF '<--cert-identity-regex> <^https://github\.com/(owner/app/\.github/workflows/|Jubstaaa/deploy-actions/\.github/workflows/(kamal-deploy|image)\.yml@)>' "$FAKE_LOG"
 }
 
 @test "a missing image is built" {
