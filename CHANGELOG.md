@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.0.3](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.2...v7.0.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* set Node up from .node-version and fail closed on missing gate inputs ([#193](https://github.com/Jubstaaa/deploy-actions/issues/193)) ([0cd4caa](https://github.com/Jubstaaa/deploy-actions/commit/0cd4caaf653841957c66d841bd76b154e2a776aa))
+
 ## [7.0.2](https://github.com/Jubstaaa/deploy-actions/compare/v7.0.1...v7.0.2) (2026-12-10)
 
 
