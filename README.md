@@ -372,6 +372,8 @@ Opens and merges the release pull request from the conventional commits on `main
 
 It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the caller workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`.
 
+The token also has `workflows: write`. GitHub refuses to let an App create a tag on a commit whose workflow files differ from `main`'s without it ("Resource not accessible by integration"). That happens whenever a release is cut after main has moved on, for example when the run of the release merge was cancelled and the next push catches up.
+
 ### `eas-build`
 
 Starts an [EAS Build](https://docs.expo.dev/build/introduction/) of an Expo app with `--no-wait` and, unless `auto-submit: 'false'`, submits it when it finishes (TestFlight for iOS). Signing and the App Store Connect API key stay in EAS, set once with `eas credentials`; the workflow only needs an `EXPO_TOKEN` secret. Run it from a workflow on `release: published`, after checkout and dependency install:

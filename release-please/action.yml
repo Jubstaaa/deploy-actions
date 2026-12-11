@@ -52,6 +52,7 @@ runs:
               private-key: ${{ inputs.private-key }}
               permission-contents: write
               permission-pull-requests: write
+              permission-workflows: write
         - id: mode
           shell: bash
           env:
