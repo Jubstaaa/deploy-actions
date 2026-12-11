@@ -14,6 +14,13 @@ All notable changes to these actions. Versions follow [Semantic Versioning](http
 
 Without `image-digest`, behaviour and `release.env` are unchanged.
 
+## [7.1.2](https://github.com/Jubstaaa/deploy-actions/compare/v7.1.1...v7.1.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **quality-gate:** install actionlint from its GitHub release instead of Docker Hub ([#201](https://github.com/Jubstaaa/deploy-actions/issues/201)) ([e51d58e](https://github.com/Jubstaaa/deploy-actions/commit/e51d58e443078cf02db2b9d8c6a82de3e6c26085))
+
 ## [7.1.1](https://github.com/Jubstaaa/deploy-actions/compare/v7.1.0...v7.1.1) (2026-12-11)
 
 
