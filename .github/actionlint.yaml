@@ -17,3 +17,6 @@ paths:
     .github/workflows/cloudflare-deploy.yml:
         ignore:
             - 'property "workflow_(repository|sha)" is not defined in object type'
+    .github/workflows/cloudflare-rollback.yml:
+        ignore:
+            - 'property "workflow_(repository|sha)" is not defined in object type'

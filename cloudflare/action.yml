@@ -41,7 +41,7 @@ runs:
           with:
               apiToken: ${{ inputs.api-token }}
               accountId: ${{ inputs.account-id }}
-              command: ${{ inputs.command }}${{ inputs.config != '' && format(' -c {0}', inputs.config) || '' }}
+              command: ${{ inputs.command }}${{ inputs.config != '' && format(' -c "{0}"', inputs.config) || '' }}
               packageManager: ${{ inputs.runtime == 'node' && 'npm' || 'bun' }}
               workingDirectory: ${{ inputs.working-directory }}
 

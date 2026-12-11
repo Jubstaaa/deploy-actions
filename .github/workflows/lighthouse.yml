@@ -8,7 +8,7 @@ on:
                 type: string
                 default: bun
             node-version-file:
-                description: 'File setup-node reads the Node version from, relative to the repository root. Defaults to <working-directory>/package.json for runtime node; with runtime bun, Node is installed only when this is set.'
+                description: 'File setup-node reads the Node version from, relative to the repository root. Defaults to <working-directory>/.node-version when it exists, else <working-directory>/package.json for runtime node.'
                 type: string
                 default: ''
             working-directory:

@@ -44,5 +44,7 @@ runs:
           env:
               CONFIG_VERSION: ${{ inputs.config-version }}
           run: |
-              npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@$CONFIG_VERSION"
-              echo "config=$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config/alint.yml" >> "$GITHUB_OUTPUT"
+              mkdir -p "$RUNNER_TEMP/ruleset"
+              tarball=$(npm pack --silent --pack-destination "$RUNNER_TEMP/ruleset" "@jubstaa/config@$CONFIG_VERSION")
+              tar -xzf "$RUNNER_TEMP/ruleset/$tarball" -C "$RUNNER_TEMP/ruleset"
+              echo "config=$RUNNER_TEMP/ruleset/package/alint.yml" >> "$GITHUB_OUTPUT"

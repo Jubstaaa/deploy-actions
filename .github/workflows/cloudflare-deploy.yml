@@ -6,7 +6,7 @@ on:
             ci-result:
                 description: "Result of the caller's CI job for this commit (needs.ci.result). Nothing is deployed unless it is success; a failure still opens the alert issue."
                 type: string
-                default: success
+                required: true
             environment:
                 description: 'GitHub environment of the deploy job.'
                 type: string
@@ -20,7 +20,7 @@ on:
                 type: string
                 default: bun
             node-version-file:
-                description: 'File setup-node reads the Node version from, relative to the repository root; with runtime bun, Node is installed only when this is set.'
+                description: 'File setup-node reads the Node version from, relative to the repository root. Defaults to <working-directory>/.node-version when it exists, else <working-directory>/package.json for runtime node.'
                 type: string
                 default: ''
             working-directory:

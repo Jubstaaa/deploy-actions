@@ -3,6 +3,10 @@ set -euo pipefail
 
 : "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_KEY:?}" "${SSH_ALIAS:?}"
 : "${KNOWN_HOSTS:?known-hosts is empty: pin the host key in a secret first}"
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/validate.sh"
+require_ssh_target "$SSH_HOST" "$SSH_USER"
+require_name alias "$SSH_ALIAS"
 
 install -m 700 -d ~/.ssh
 key_file=~/.ssh/id_"$SSH_ALIAS"

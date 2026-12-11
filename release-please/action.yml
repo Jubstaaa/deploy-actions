@@ -2,17 +2,13 @@ name: release-please with a GitHub App token
 description: >-
     Runs release-please with a one-hour token minted from a GitHub App, so the
     release pull request starts workflows and its required checks report. With
-    major-tag, each release also moves the major tag (v1) onto it. The calling
-    job needs contents: write and pull-requests: write.
+    major-tag, each release also moves the major tag (v1) onto it. Every API
+    call uses the App token, so the calling job needs no GITHUB_TOKEN scopes
+    (permissions: {}).
 inputs:
     client-id:
         description: Client ID of the GitHub App, normally the APP_CLIENT_ID repository variable.
-        required: false
-        default: ''
-    app-id:
-        description: Deprecated, use client-id. Numeric ID of the GitHub App, still accepted while callers move over.
-        required: false
-        default: ''
+        required: true
     private-key:
         description: Private key of the GitHub App, normally the APP_PRIVATE_KEY secret.
         required: true
@@ -52,7 +48,7 @@ runs:
         - id: app
           uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
           with:
-              client-id: ${{ inputs.client-id || inputs.app-id }}
+              client-id: ${{ inputs.client-id }}
               private-key: ${{ inputs.private-key }}
               permission-contents: write
               permission-pull-requests: write

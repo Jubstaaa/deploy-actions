@@ -8,7 +8,7 @@ on:
                 type: string
                 default: bun
             node-version-file:
-                description: 'File setup-node reads the Node version from, relative to the repository root. Defaults to <working-directory>/package.json for runtime node; with runtime bun, Node is installed only when this is set.'
+                description: 'File setup-node reads the Node version from, relative to the repository root. Defaults to <working-directory>/.node-version when it exists, else <working-directory>/package.json for runtime node.'
                 type: string
                 default: ''
             working-directory:
@@ -209,7 +209,7 @@ jobs:
               run: |
                   [ ! -d .turbo/cache ] || find .turbo/cache -type f -mtime +7 -delete
 
-            - name: Install the shared config
+            - name: Fetch the shared config
               id: ruleset
               if: inputs.doctor || inputs.hadolint
               working-directory: .
@@ -227,8 +227,10 @@ jobs:
                   if [ -z "$CONFIG_VERSION" ] && [ -n "$own" ]; then
                       dir=$own
                   else
-                      npm install --prefix "$RUNNER_TEMP/ruleset" --no-audit --no-fund "@jubstaa/config@${CONFIG_VERSION:-$JUBSTAA_CONFIG_VERSION}"
-                      dir=$RUNNER_TEMP/ruleset/node_modules/@jubstaa/config
+                      mkdir -p "$RUNNER_TEMP/ruleset"
+                      tarball=$(npm pack --silent --pack-destination "$RUNNER_TEMP/ruleset" "@jubstaa/config@${CONFIG_VERSION:-$JUBSTAA_CONFIG_VERSION}")
+                      tar -xzf "$RUNNER_TEMP/ruleset/$tarball" -C "$RUNNER_TEMP/ruleset"
+                      dir=$RUNNER_TEMP/ruleset/package
                   fi
                   echo "Rules from @jubstaa/config $(jq -r .version "$dir/package.json")"
                   echo "dir=$dir" >> "$GITHUB_OUTPUT"
