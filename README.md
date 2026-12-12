@@ -80,11 +80,13 @@ jobs:
       app-directory: apps/web
 ```
 
+To audit the image that ships instead of building the site again, pass the tag `image.yml` pushed for the pull request as `image` with `build-script: ''` and a config whose URLs use `http://localhost:<image-port>` and that has no `startServerCommand`; the job starts the image on that port first.
+
 With `build-script: ''` nothing is built and the config points at a deployed site, for a scheduled audit of production; route its failures to an issue with `deploy-alert`. `output-path` is no longer used and is accepted so existing callers keep working.
 
 ### `playwright-smoke`, `chrome-web-store`, `cloudflare`, `cloudflare-rollback`
 
-Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens every page in Chromium, Firefox and WebKit at desktop and mobile sizes, against a local build on a pull request or the deployed site after a deploy, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
+Each has its own README: [playwright-smoke](playwright-smoke/README.md) opens every page at desktop and mobile sizes, against a local build or the pushed image on a pull request, or the deployed site after a deploy, [chrome-web-store](chrome-web-store/README.md) publishes an extension through Workload Identity Federation, and [cloudflare](cloudflare/README.md) deploys and rolls back Workers.
 
 ### `ssh`
 

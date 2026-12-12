@@ -27,6 +27,14 @@ on:
                 description: 'Script in working-directory that builds the site. Empty builds nothing: for a config whose URLs point at a deployed site, such as a scheduled audit of production.'
                 type: string
                 default: build
+            image:
+                description: 'Image to audit instead of a build, e.g. the tag image.yml pushed for this pull request. It runs on 127.0.0.1:image-port before lhci starts, so config lists URLs on that port and no startServerCommand, and build-script is empty. A private image needs packages: read on the calling job.'
+                type: string
+                default: ''
+            image-port:
+                description: 'Port the image listens on, published on the same port of 127.0.0.1.'
+                type: number
+                default: 8080
             output-path:
                 description: 'No longer used: the one Lighthouse job builds the site once and audits every page. Kept so existing callers keep working.'
                 type: string
@@ -81,6 +89,21 @@ jobs:
                   script: ${{ inputs.build-script }}
                   working-directory: ${{ inputs.working-directory }}
                   env: ${{ inputs.env }}
+            - if: inputs.image != ''
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ github.token }}
+            - name: Start the image
+              if: inputs.image != ''
+              env:
+                  IMAGE: ${{ inputs.image }}
+                  PORT: ${{ inputs.image-port }}
+                  URLS: ${{ steps.urls.outputs.urls }}
+              run: |
+                  docker run --detach --rm --publish "127.0.0.1:$PORT:$PORT" "$IMAGE" > /dev/null
+                  curl -fsS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors --max-time 10 "$(head -n 1 <<< "$URLS")"
             - name: Lighthouse CI
               working-directory: ${{ inputs.app-directory }}
               env:

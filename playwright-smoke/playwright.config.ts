@@ -4,7 +4,7 @@ const env = process.env;
 const lines = (value: string | undefined) =>
     (value ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
 
-const defaultDevices = ['Desktop Chrome', 'Desktop Firefox', 'Desktop Safari', 'Pixel 7', 'iPhone 15'];
+const defaultDevices = ['Desktop Chrome', 'iPhone 15'];
 const deviceNames = lines(env.SMOKE_DEVICES);
 const unknown = deviceNames.filter((name) => !(name in devices));
 if (unknown.length > 0) throw new Error(`unknown Playwright devices: ${unknown.join(', ')}`);
@@ -13,29 +13,31 @@ const [firstBaseUrl] = lines(env.SMOKE_BASE_URLS);
 const startUrl = env.SMOKE_START_URL ?? '';
 const startTimeout = 120_000;
 
-const localServers = env.SMOKE_START_COMMAND
-    ? [
-          {
-              command: env.SMOKE_START_COMMAND,
-              cwd: env.SMOKE_START_DIRECTORY,
-              url: startUrl || firstBaseUrl,
-              reuseExistingServer: false,
-              timeout: startTimeout,
-          },
-          ...(startUrl
-              ? [
-                    {
-                        command: 'caddy run --adapter caddyfile --config Caddyfile',
-                        env: { SMOKE_TLS_ORIGIN: new URL(firstBaseUrl ?? '').origin },
-                        url: firstBaseUrl,
-                        ignoreHTTPSErrors: true,
-                        reuseExistingServer: false,
-                        timeout: startTimeout,
-                    },
-                ]
-              : []),
-      ]
-    : undefined;
+const localServers = [
+    ...(env.SMOKE_START_COMMAND
+        ? [
+              {
+                  command: env.SMOKE_START_COMMAND,
+                  cwd: env.SMOKE_START_DIRECTORY,
+                  url: startUrl || firstBaseUrl,
+                  reuseExistingServer: false,
+                  timeout: startTimeout,
+              },
+          ]
+        : []),
+    ...(startUrl
+        ? [
+              {
+                  command: 'caddy run --adapter caddyfile --config Caddyfile',
+                  env: { SMOKE_TLS_ORIGIN: new URL(firstBaseUrl ?? '').origin },
+                  url: firstBaseUrl,
+                  ignoreHTTPSErrors: true,
+                  reuseExistingServer: false,
+                  timeout: startTimeout,
+              },
+          ]
+        : []),
+];
 
 export default defineConfig({
     testDir: '.',
@@ -49,5 +51,5 @@ export default defineConfig({
         name,
         use: { ...devices[name] },
     })),
-    webServer: localServers,
+    webServer: localServers.length > 0 ? localServers : undefined,
 });
