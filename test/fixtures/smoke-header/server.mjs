@@ -21,7 +21,6 @@ const checkPages = {
     '/wide': plainPage('<main><h1>Wide</h1><div style="width: 2000px">wide</div></main>'),
     '/no-heading': plainPage('<div>No landmark and no heading</div>'),
     '/low-contrast': plainPage('<main><h1>Contrast</h1><p style="color: #b0b0b0">Text a visitor can hardly read</p></main>'),
-    // Like a dashboard's Refresh button: disabled and half transparent until its data arrives.
     '/settles-late': plainPage(
         `<main><h1>Settles late</h1><button id="refresh" disabled style="color: #0a0a0a; background: #fff; transition: opacity 150ms">Refresh</button><style>#refresh:disabled { opacity: 0.5 }</style></main><script>fetch('/slow-data').then(() => { document.getElementById('refresh').disabled = false; });</script>`,
     ),
@@ -66,15 +65,11 @@ createServer((request, response) => {
         return;
     }
     const allowed = request.headers['x-smoke-token'] === process.env.EXPECTED_TOKEN;
-    // A page whose fetch is redirected on the same origin: the redirected request
-    // must still carry the header, or it answers 403 like a missing one.
     if (request.url === '/fetch-redirect' && allowed) {
         response.writeHead(200, { 'content-type': 'text/html' });
         response.end(page.replace('</main>', "</main><script>fetch('/moved').then((r) => { if (!r.ok) console.error('fetch ' + r.status); });</script>"));
         return;
     }
-    // A page that loads a blob: URL. WebKit sends it through page.route, and its
-    // origin is the page's, so the header route must leave non-HTTP schemes alone.
     if (request.url === '/blob' && allowed) {
         response.writeHead(200, { 'content-type': 'text/html' });
         response.end(page.replace('</main>', "</main><script>fetch(URL.createObjectURL(new Blob(['ok']))).then((r) => r.text()).then((text) => { if (text !== 'ok') console.error('blob ' + text); }, (error) => console.error('blob ' + error));</script>"));
@@ -90,9 +85,6 @@ createServer((request, response) => {
         response.end();
         return;
     }
-    // Like Cloudflare, answer zstd when the request offers it, so a browser that
-    // offers zstd (Firefox) only renders the page if the smoke decodes it. Older
-    // Node has no zstd; the header job runs this server with Bun, which has it.
     if (allowed && zlib.zstdCompressSync && /\bzstd\b/.test(request.headers['accept-encoding'] ?? '')) {
         response.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'zstd' });
         response.end(zlib.zstdCompressSync(page));

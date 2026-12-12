@@ -253,9 +253,6 @@ jobs:
             - name: actionlint
               if: inputs.actionlint
               working-directory: .
-              # Release binaries from GitHub, not the rhysd/actionlint image, so a Docker Hub
-              # outage cannot fail the gate. shellcheck is pinned too, so its checks do not
-              # change with the runner image.
               run: |
                   curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION#v}_linux_amd64.tar.gz"
                   echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -

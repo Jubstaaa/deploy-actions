@@ -4,8 +4,6 @@ body {
     background: #fff;
 }
 
-/* Passes contrast at full opacity, fails half way through the fade: axe must
-   judge the final colours. */
 .muted {
     color: #595959;
 }

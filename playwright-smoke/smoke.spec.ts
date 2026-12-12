@@ -15,8 +15,6 @@ const headerValue = process.env.SMOKE_HEADER_VALUE ?? '';
 const ignorePlatformCsp = process.env.SMOKE_IGNORE_PLATFORM_CSP === 'true';
 const platformScriptMarkers = ['__CF$cv$params', 'challenge-platform'];
 const ignoreChallengeFrames = process.env.SMOKE_IGNORE_CHALLENGE_FRAMES !== 'false';
-// Bot-challenge widgets run their own script in their own frame, and Turnstile's logs
-// devtools-detection lines such as `%c%d font-size:0;color:transparent NaN` as errors.
 const challengeOrigins = new Set(['https://challenges.cloudflare.com']);
 const expectedStatuses = lines('SMOKE_EXPECTED_STATUSES').map((line) => {
     const separator = line.indexOf(':');
@@ -30,9 +28,6 @@ const baseOrigins = new Set(baseUrls.map((baseUrl) => new URL(baseUrl).origin));
 const inBase = (requestUrl: string) => baseOrigins.has(new URL(requestUrl).origin);
 const isIgnored = (text: string) => ignoredErrors.some((ignored) => text.includes(ignored));
 const isCspReport = (text: string) => /Content[- ]Security[- ]Policy/i.test(text);
-// The source is the script that logged the message, so a page that logs the same text
-// itself still fails. A failed load is excluded: its location is the resource that
-// failed, and the site's own widget script on that origin failing is a real problem.
 const fromChallengeFrame = (message: ConsoleMessage) => {
     const source = message.location().url;
     return ignoreChallengeFrames && URL.canParse(source) && challengeOrigins.has(new URL(source).origin);
@@ -68,13 +63,6 @@ const redirectChain = (request: Request) => {
     return urls;
 };
 
-// axe reads an element's attributes and its colours at different moments of one run,
-// so a fetch of the page's own that ends mid-run (a Refresh button leaving its disabled,
-// half-transparent state) gets judged on a mix of two states the page never showed at
-// once. axe therefore waits for the page's own fetch and XHR requests to finish, up to
-// settleLimitMs, and for two frames in which the framework renders their result. Third-
-// party frames such as Turnstile never go quiet and are not waited for; at the limit
-// axe runs anyway, on whatever the page shows then.
 const settleLimitMs = 5_000;
 const isOwnDataRequest = (request: Request) => ['fetch', 'xhr'].includes(request.resourceType()) && inBase(request.url());
 
@@ -126,8 +114,6 @@ const unexplainedFailedLoads = (failedLoads: { text: string; status: number }[],
     });
 };
 
-// The header route can still be fetching a late request (analytics, prefetch) when
-// the test ends; drop those handlers instead of failing a passed test on them.
 test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
@@ -140,8 +126,6 @@ for (const baseUrl of baseUrls) {
             const firstProject = testInfo.project.name === testInfo.config.projects[0]?.name;
             const problems: string[] = [];
             if (headerName && headerValue) {
-                // HTTP(S) only: WebKit also routes blob: URLs, whose origin is the page's,
-                // and route.fetch cannot load them.
                 await page.route(/^https?:\/\//, async (route) => {
                     const request = route.request();
                     const chain = redirectChain(request);
@@ -150,15 +134,9 @@ for (const baseUrl of baseUrls) {
                         problems.push(`redirect left the checked origins: ${chain.join(' <- ')}`);
                         return route.abort();
                     }
-                    // The request context negotiates and decodes its own encoding; passing on
-                    // Firefox's accept-encoding gets zstd back, which it hands over undecoded.
                     const { 'accept-encoding': _acceptEncoding, ...browserHeaders } = request.headers();
                     const headers = { ...browserHeaders, [headerName]: headerValue };
                     let response = await route.fetch({ headers, maxRedirects: 0 });
-                    // The browser follows a fulfilled redirect of a navigation through this
-                    // route again, but not one of a fetch or a subresource, which would then
-                    // go out without the header. Those are followed here, on the checked
-                    // origins only.
                     for (let hop = 0; !request.isNavigationRequest() && hop < 10; hop++) {
                         const location = response.status() >= 300 && response.status() < 400 && response.headers()['location'];
                         if (!location) break;
@@ -188,7 +166,6 @@ for (const baseUrl of baseUrls) {
                 if (message.type() !== 'error' || isCspReport(message.text()) || isIgnored(message.text())) return;
                 const failedLoad = failedLoadStatus.exec(message.text());
                 if (!failedLoad && fromChallengeFrame(message)) return;
-                // A failed load names no URL in its text; its location says which request it was.
                 const text = message.text().startsWith('Failed to load resource') ? `${message.text()} ${message.location().url}` : message.text();
                 if (failedLoad) failedLoads.push({ text, status: Number(failedLoad[1]) });
                 else problems.push(`console: ${text}`);
@@ -210,7 +187,6 @@ for (const baseUrl of baseUrls) {
                 throw error;
             });
             expect(new URL(page.url()).origin, 'final origin').toBe(new URL(url).origin);
-            // goto resolves with the last response of a redirect chain, after the load event.
             expect(response?.status(), 'HTTP status').toBe(200);
 
             await expect(page.locator('main:visible, [role="main"]:visible, h1:visible').first(), 'main landmark or h1').toBeVisible();
@@ -225,8 +201,6 @@ for (const baseUrl of baseUrls) {
 
             if (firstProject) {
                 testInfo.annotations.push({ type: 'single-device checks', description: `axe and the same-origin link check run on ${testInfo.project.name} only` });
-                // Contrast is judged on the final colours: a fade-in caught half way, or a
-                // scroll-driven one that never ends, measures text at partial opacity.
                 await page.emulateMedia({ reducedMotion: 'reduce' });
                 await settle(page, pendingDataRequests);
                 const { violations } = await new AxeBuilder({ page }).analyze();
