@@ -363,6 +363,60 @@ jobs:
 
 `env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`, and `extra-config` deploys a second Worker after the site. Roll back with `cloudflare-rollback`.
 
+### `tauri-release` (reusable workflow)
+
+Builds a Tauri app on the tag release-please pushes and publishes the draft release it opened: `tauri-apps/tauri-action` builds the bundles with the updater key, uploads them and `latest.json` (`includeUpdaterJson`) to the draft, `after-build` runs the app's own check or extra upload, and the release is published with the app's name and, with `notes-file`, the install notes above the changes. The Rust toolchain comes from the app's `rust-toolchain.toml` through rustup, Bun from `package.json` and Node from `.node-version`. Call it after the gate passed for the tag:
+
+```yaml
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  release:
+    needs: ci
+    permissions:
+      contents: write
+    uses: Jubstaaa/deploy-actions/.github/workflows/tauri-release.yml@<sha>
+    with:
+      app-name: IconState
+      runs-on: macos-26
+      args: --bundles app,dmg
+      notes-file: .github/release-notes.md
+      after-build: ./scripts/verify-bundle.sh
+      env: |
+        GLITCHTIP_DSN=${{ vars.GLITCHTIP_DSN }}
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+```
+
+### `extension-release` (reusable workflow)
+
+Ships a browser extension from the tag release-please pushes: checks that the tag is the `package.json` version, builds, zips `output-directory` as `<name>-<tag>.zip`, attaches it to the release and, with `publish` (the default), uploads it to the Chrome Web Store with [`chrome-web-store`](chrome-web-store/README.md):
+
+```yaml
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: ci
+    permissions:
+      contents: write
+      id-token: write
+    uses: Jubstaaa/deploy-actions/.github/workflows/extension-release.yml@<sha>
+    with:
+      name: font-mapper
+      extension-id: ${{ vars.CWS_EXTENSION_ID }}
+      publisher-id: ${{ vars.CWS_PUBLISHER_ID }}
+      workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      service-account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+```
+
 ### `release-please`
 
 Opens and merges the release pull request from the conventional commits on `main`, with an App token:

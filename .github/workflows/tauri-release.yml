@@ -1,0 +1,124 @@
+name: Tauri release
+
+on:
+    workflow_call:
+        inputs:
+            app-name:
+                description: 'Name of the GitHub release, followed by the tag: <app-name> v1.2.3.'
+                type: string
+                required: true
+            runs-on:
+                description: 'Runner that builds the bundles, e.g. macos-26 or windows-latest.'
+                type: string
+                default: macos-latest
+            project-path:
+                description: 'Directory holding package.json and src-tauri.'
+                type: string
+                default: app
+            args:
+                description: 'Extra arguments for tauri build, e.g. --bundles app,dmg.'
+                type: string
+                default: ''
+            notes-file:
+                description: 'Markdown put above the release-please changes in the release body, e.g. install notes. Empty keeps the changes only.'
+                type: string
+                default: ''
+            after-build:
+                description: 'Bash script run from the repository root after the build and before the release is published, with GH_TOKEN and TAG set: check the bundle, upload an extra asset. Empty runs nothing.'
+                type: string
+                default: ''
+            env:
+                description: 'Extra environment for the build, as KEY=value lines, e.g. a public DSN from vars. Values are recorded in the run log, so never secrets.'
+                type: string
+                default: ''
+            timeout-minutes:
+                description: 'Timeout of the build job.'
+                type: number
+                default: 60
+        secrets:
+            TAURI_SIGNING_PRIVATE_KEY:
+                description: 'Updater signing key; the build signs the bundles and writes latest.json with it.'
+                required: true
+            TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+                description: 'Password of the updater signing key.'
+                required: false
+
+permissions:
+    contents: read
+
+jobs:
+    release:
+        if: startsWith(github.ref, 'refs/tags/v')
+        runs-on: ${{ inputs.runs-on }}
+        timeout-minutes: ${{ inputs.timeout-minutes }}
+        permissions:
+            contents: write
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  repository: ${{ job.workflow_repository }}
+                  ref: ${{ job.workflow_sha }}
+                  path: .deploy-actions
+                  persist-credentials: false
+            - uses: ./.deploy-actions/setup-runtime
+              with:
+                  working-directory: ${{ inputs.project-path }}
+                  node-version-file: .node-version
+            - name: Build environment
+              env:
+                  BUILD_ENV: ${{ inputs.env }}
+              run: |
+                  while IFS= read -r line; do
+                      [ -z "$line" ] && continue
+                      [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || { echo "::error::env lines must be KEY=value"; exit 1; }
+                      echo "$line" >> "$GITHUB_ENV"
+                  done <<< "$BUILD_ENV"
+            - name: Find the draft release-please opened for this tag
+              id: draft
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  for _ in $(seq 10); do
+                      id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\" and .draft) | .id")
+                      [ -n "$id" ] && break
+                      sleep 6
+                  done
+                  [ -n "$id" ] || { echo "::error::no draft release for $GITHUB_REF_NAME"; exit 1; }
+                  echo "id=$id" >> "$GITHUB_OUTPUT"
+            - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+              with:
+                  projectPath: ${{ inputs.project-path }}
+                  releaseId: ${{ steps.draft.outputs.id }}
+                  includeUpdaterJson: true
+                  args: ${{ inputs.args }}
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+            - name: After the build
+              if: inputs.after-build != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ github.ref_name }}
+                  AFTER_BUILD: ${{ inputs.after-build }}
+              run: bash -euo pipefail -c "$AFTER_BUILD"
+            - name: Publish the release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_ID: ${{ steps.draft.outputs.id }}
+                  APP_NAME: ${{ inputs.app-name }}
+                  NOTES_FILE: ${{ inputs.notes-file }}
+              run: |
+                  args=(-f "name=$APP_NAME $GITHUB_REF_NAME" -F draft=false -f make_latest=true)
+                  if [ -n "$NOTES_FILE" ]; then
+                      changes=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .body)
+                      { cat "$NOTES_FILE"; echo; echo "$changes"; } > "$RUNNER_TEMP/notes.md"
+                      args+=(-F "body=@$RUNNER_TEMP/notes.md")
+                  fi
+                  gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" "${args[@]}" > /dev/null
