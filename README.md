@@ -58,6 +58,8 @@ Each step runs the project's own `package.json` script, so tool versions and con
 - The gate uses its own concurrency group: a called workflow sharing its caller's group waits on or cancels its own caller.
 - `audit` is the one vulnerability check that fails the gate: it reads the lockfile the project ships, and Renovate's security pull requests fix what it finds. Trivy fails on secrets and misconfiguration only and reports vulnerabilities without failing, because a new advisory would otherwise fail every pull request in every repository at once, twice. Its database is cached with `actions/cache`, keyed by day, outside the checkout.
 - `config-version` empty uses the `@jubstaa/config` the repository installed, so a new rule shows up in Renovate's bump pull request, never everywhere at once.
+- hadolint uses the repository's `.hadolint.yaml` when there is one, otherwise `hadolint.yaml` of `@jubstaa/config`. An image that serves HTTP sets `hadolint-preset: http`, which reads `hadolint-http.yaml` instead and fails a Dockerfile without a `HEALTHCHECK` (DL3057), so the shared ignore list needs no per-repository copy.
+- A repository without its own `@jubstaa/config` (and `doctor`) is checked against the version pinned in the gate and `setup-alint`, which Renovate bumps.
 
 ### `doctor` (reusable workflow)
 
