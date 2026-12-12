@@ -47,13 +47,17 @@ on:
                 description: 'wrangler config of a second Worker deployed after the site, e.g. app-links/wrangler.jsonc. Empty deploys none.'
                 type: string
                 default: ''
+            dry-run:
+                description: 'Build and check, then run wrangler deploy --dry-run, which bundles the Worker without uploading it. Needs no Cloudflare secrets, uses no environment and sends no alert.'
+                type: boolean
+                default: false
         secrets:
             CLOUDFLARE_API_TOKEN:
-                description: 'Cloudflare API token with Workers Scripts Edit on the account.'
-                required: true
+                description: 'Cloudflare API token with Workers Scripts Edit on the account; not needed with dry-run.'
+                required: false
             CLOUDFLARE_ACCOUNT_ID:
-                description: 'Cloudflare account the Workers belong to.'
-                required: true
+                description: 'Cloudflare account the Workers belong to; not needed with dry-run.'
+                required: false
 
 permissions:
     contents: read
@@ -64,10 +68,10 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 20
         environment:
-            name: ${{ inputs.environment }}
+            name: ${{ !inputs.dry-run && inputs.environment || '' }}
             url: ${{ inputs.url }}
         concurrency:
-            group: cloudflare-deploy-${{ inputs.working-directory }}
+            group: cloudflare-deploy-${{ inputs.dry-run && 'dry-run-' || '' }}${{ inputs.working-directory }}
             cancel-in-progress: false
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,6 +106,7 @@ jobs:
               with:
                   api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
                   account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  command: ${{ inputs.dry-run && 'deploy --dry-run' || 'deploy' }}
                   config: ${{ inputs.config }}
                   runtime: ${{ inputs.runtime }}
                   working-directory: ${{ inputs.working-directory }}
@@ -110,13 +115,14 @@ jobs:
               with:
                   api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
                   account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  command: ${{ inputs.dry-run && 'deploy --dry-run' || 'deploy' }}
                   config: ${{ inputs.extra-config }}
                   runtime: ${{ inputs.runtime }}
                   working-directory: ${{ inputs.working-directory }}
 
     alert:
         needs: deploy
-        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        if: ${{ always() && github.ref == 'refs/heads/main' && !inputs.dry-run }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
