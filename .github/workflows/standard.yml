@@ -14,4 +14,4 @@ jobs:
     title:
         permissions:
             pull-requests: read
-        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@8c3b7a541a154ecfd82b81ee48a6d995e69f599e # v7.1.0
+        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@e5963ff3911168bec6cac1e7734a4e5e5279c1fa # v7.1.2
