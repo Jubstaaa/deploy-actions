@@ -403,6 +403,43 @@ jobs:
             image: image-fixture
             file: test/fixtures/image/Dockerfile
 
+    kamal-action:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        env:
+            FAKE_LOG: ${{ github.workspace }}/calls.log
+            FAKE_KAMAL_CONFIG: ':hosts:\n- droplet\n'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Fake docker and ssh, and an app with a Kamal config
+              run: |
+                  echo "$GITHUB_WORKSPACE/test/fakes" >> "$GITHUB_PATH"
+                  mkdir -p ~/.ssh config .kamal
+                  : > ~/.ssh/config
+                  echo 'hooks_path: <%= ENV.fetch("KAMAL_HOOKS_PATH", ".kamal/hooks") %>' > config/deploy.yml
+                  : > .kamal/secrets
+                  : > "$FAKE_LOG"
+            - id: kamal
+              uses: ./kamal
+              with:
+                  version: fixture
+                  image: ghcr.io/owner/app
+                  image-digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  registry-password: fixture-token
+            - uses: ./host-lock
+              with:
+                  run: docker compose up -d
+            - name: The inputs reach the scripts
+              env:
+                  DEPLOYED: ${{ steps.kamal.outputs.deployed }}
+              run: |
+                  test "$DEPLOYED" = true
+                  grep -q ' deploy --skip-push --version fixture --config-file config/deploy.yml$' "$FAKE_LOG"
+                  grep -q 'droplet flock --wait 600 /run/lock/kamal-deploy.lock sh -s' "$FAKE_LOG"
+                  grep -qx 'stdin docker compose up -d' "$FAKE_LOG"
+
     npm-publish:
         permissions:
             contents: read
@@ -419,7 +456,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, image, npm-publish, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, image, npm-publish, kamal-action, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:

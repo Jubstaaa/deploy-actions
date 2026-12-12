@@ -10,6 +10,10 @@ case "$*" in
     [[ -n "${FAKE_ATTESTED_SHAS:-}" ]] || { echo "no attestations" >&2; exit 1; }
     printf "%s\n" "$FAKE_ATTESTED_SHAS"
     ;;
+"api repos/"*"/compare/"*)
+    [[ -n "${FAKE_COMPARE_STATUS:-}" ]] || exit 1
+    echo "$FAKE_COMPARE_STATUS"
+    ;;
 "api repos/"*"/git/commits/"*)
     args="$*"
     sha=${args##*/git/commits/}

@@ -1,0 +1,28 @@
+name: Run a command on a host under the deploy lock
+description: >-
+    Runs a shell script on a host over ssh while holding the host-wide deploy lock
+    (flock on /run/lock/kamal-deploy.lock), the same lock every Kamal deploy of the
+    kamal action takes, so a compose deploy, an image prune or an env reload never
+    runs while another app pulls or deploys on that host. Expects the `ssh` action
+    to have set up the host alias.
+inputs:
+    host:
+        description: Host alias the `ssh` action wrote, e.g. droplet.
+        required: false
+        default: droplet
+    run:
+        description: Shell script run on the host with sh, read from stdin, so no quoting is needed.
+        required: true
+    timeout:
+        description: Seconds to wait for the lock while another deploy holds it.
+        required: false
+        default: '600'
+runs:
+    using: composite
+    steps:
+        - shell: bash
+          env:
+              HOST: ${{ inputs.host }}
+              SCRIPT: ${{ inputs.run }}
+              TIMEOUT: ${{ inputs.timeout }}
+          run: '"$GITHUB_ACTION_PATH/run.sh"'

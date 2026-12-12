@@ -10,6 +10,7 @@ fail() {
 read -r -a dbs <<<"${SQLITE_DBS:-}" || true
 keep=${KEEP_SNAPSHOTS:-5}
 restore=${RESTORE_SNAPSHOT:-false}
+allow_older=${ALLOW_OLDER:-false}
 lock_timeout=${HOST_LOCK_TIMEOUT:-600}
 paths=()
 while IFS= read -r path; do
@@ -23,6 +24,7 @@ grep -q 'KAMAL_HOOKS_PATH' "$CONFIG_FILE" ||
     fail "$CONFIG_FILE must set hooks_path: <%= ENV.fetch(\"KAMAL_HOOKS_PATH\", \".kamal/hooks\") %> so the digest check runs"
 [[ "$keep" =~ ^[1-9][0-9]*$ ]] || fail "keep-snapshots must be a whole number of at least 1, got '$keep'"
 [[ "$restore" == true || "$restore" == false ]] || fail "restore-snapshot must be true or false"
+[[ "$allow_older" == true || "$allow_older" == false ]] || fail "allow-older must be true or false"
 [[ "$lock_timeout" =~ ^[1-9][0-9]*$ ]] || fail "host-lock-timeout must be a whole number of seconds, got '$lock_timeout'"
 for db in "${dbs[@]}"; do
     [[ "$db" =~ ^/[A-Za-z0-9._/-]+$ && "$db" != *..* ]] || fail "sqlite-dbs entry '$db' must be an absolute path"
@@ -30,6 +32,8 @@ done
 [[ "$restore" == false || ${#dbs[@]} -gt 0 ]] || fail "restore-snapshot needs sqlite-dbs"
 
 hooks=$(cd "$(dirname "$0")/hooks" && pwd)
+# shellcheck disable=SC1091
+source "$(dirname "$0")/../lib/host-lock.sh"
 
 kamal() {
     docker run --rm \
@@ -83,6 +87,13 @@ same_build_context() {
     git diff --quiet "$running" "$VERSION" -- "${paths[@]}"
 }
 
+older_than_running() {
+    local running=$1 status
+    [[ "$running" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9a-f]{40}$ && -n "${GITHUB_REPOSITORY:-}" ]] || return 1
+    status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$running...$VERSION" --jq .status 2>/dev/null) || return 1
+    [[ "$status" == behind ]]
+}
+
 lock_dir=$(mktemp -d)
 lock_fds=()
 lock_pids=()
@@ -100,7 +111,7 @@ lock_host() {
     local host=$1 to="$lock_dir/$1.in" from="$lock_dir/$1.out" writer reader line
     mkfifo "$to" "$from"
     ssh -o UpdateHostKeys=no -o ServerAliveInterval=30 "$host" \
-        "flock --wait $lock_timeout /run/lock/kamal-deploy.lock sh -c 'echo locked; exec cat >/dev/null'" <"$to" >"$from" &
+        "flock --wait $lock_timeout $HOST_LOCK sh -c 'echo locked; exec cat >/dev/null'" <"$to" >"$from" &
     lock_pids+=("$!")
     exec {writer}>"$to" {reader}<"$from"
     lock_fds+=("$writer" "$reader")
@@ -126,6 +137,11 @@ if [[ "$restore" == false ]] && running=$(running_version); then
     fi
     if same_build_context "$running"; then
         report false "Already deployed: $running is running and nothing under the deploy paths changed since; nothing to do."
+        exit 0
+    fi
+    if [[ "$allow_older" == false ]] && older_than_running "$running"; then
+        echo "::warning::$VERSION is older than the running $running; not deployed. Pass allow-older for a rollback."
+        report false "Skipped: $VERSION is an ancestor of the running $running; nothing to do."
         exit 0
     fi
 fi

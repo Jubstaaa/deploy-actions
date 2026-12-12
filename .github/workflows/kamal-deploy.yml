@@ -222,6 +222,7 @@ jobs:
                   config-file: ${{ inputs.config-file }}
                   sqlite-dbs: ${{ inputs.sqlite-dbs }}
                   restore-snapshot: ${{ inputs.restore-snapshot }}
+                  allow-older: ${{ inputs.version != '' }}
                   cloudflare-zone-id: ${{ inputs.cloudflare-zone-id }}
                   cloudflare-purge-hosts: ${{ inputs.cloudflare-purge-hosts }}
                   cloudflare-purge-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
