@@ -68,9 +68,13 @@ on:
                 type: boolean
                 default: true
             hadolint:
-                description: 'Lint every Dockerfile in the repository with hadolint, using the repository .hadolint.yaml when present; warnings and above fail. Skipped when the repository has no Dockerfile.'
+                description: 'Lint every Dockerfile in the repository with hadolint, using the repository .hadolint.yaml when present, else the hadolint-preset of @jubstaa/config; warnings and above fail. Skipped when the repository has no Dockerfile.'
                 type: boolean
                 default: true
+            hadolint-preset:
+                description: "Shared hadolint config of @jubstaa/config to use when the repository has no .hadolint.yaml: empty for hadolint.yaml, http for hadolint-http.yaml, which also makes a missing HEALTHCHECK (DL3057) an error, for an image that serves HTTP."
+                type: string
+                default: ''
             gitleaks:
                 description: >-
                     Scan the git history for committed secrets. On a pull
@@ -114,7 +118,7 @@ permissions:
     contents: read
 
 env:
-    JUBSTAA_CONFIG_VERSION: 3.25.0
+    JUBSTAA_CONFIG_VERSION: 4.1.1
     ZIZMOR_VERSION: v1.33.1
     # renovate: datasource=github-releases depName=hadolint/hadolint
     HADOLINT_VERSION: v2.15.1
@@ -277,6 +281,7 @@ jobs:
               working-directory: .
               env:
                   RULESET: ${{ steps.ruleset.outputs.dir }}
+                  PRESET: ${{ inputs.hadolint-preset }}
               run: |
                   git ls-files -z -- '*Dockerfile*' ':(exclude)*.dockerignore' > "$RUNNER_TEMP/dockerfiles"
                   if [ ! -s "$RUNNER_TEMP/dockerfiles" ]; then
@@ -286,9 +291,14 @@ jobs:
                   curl -fsSL -o "$RUNNER_TEMP/hadolint" "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-linux-x86_64"
                   echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint" | sha256sum -c -
                   chmod +x "$RUNNER_TEMP/hadolint"
+                  case "$PRESET" in
+                      '') preset=hadolint.yaml ;;
+                      http) preset=hadolint-http.yaml ;;
+                      *) echo "::error::hadolint-preset must be empty or http, got '$PRESET'"; exit 1 ;;
+                  esac
                   config=.hadolint.yaml
-                  [ -f "$config" ] || config="$RULESET/hadolint.yaml"
-                  [ -f "$config" ] || { echo "::error::no .hadolint.yaml in the repository and none in @jubstaa/config"; exit 1; }
+                  [ -f "$config" ] || config="$RULESET/$preset"
+                  [ -f "$config" ] || { echo "::error::no .hadolint.yaml in the repository and no $preset in @jubstaa/config $(jq -r .version "$RULESET/package.json"); hadolint-http.yaml needs a newer @jubstaa/config"; exit 1; }
                   xargs -0 "$RUNNER_TEMP/hadolint" --config "$config" --failure-threshold warning < "$RUNNER_TEMP/dockerfiles"
 
             - if: inputs.audit
