@@ -4,11 +4,13 @@ author: Jubstaaa
 
 inputs:
     api-token:
-        description: Cloudflare API token with Workers Scripts Edit on the account.
-        required: true
+        description: Cloudflare API token with Workers Scripts Edit on the account; empty only for deploy --dry-run.
+        required: false
+        default: ''
     account-id:
-        description: Cloudflare account the Worker belongs to.
-        required: true
+        description: Cloudflare account the Worker belongs to; empty only for deploy --dry-run.
+        required: false
+        default: ''
     command:
         description: >-
             wrangler command. "deploy" publishes immediately. "versions upload"

@@ -440,6 +440,42 @@ jobs:
                   grep -q 'droplet flock --wait 600 /run/lock/kamal-deploy.lock sh -s' "$FAKE_LOG"
                   grep -qx 'stdin docker compose up -d' "$FAKE_LOG"
 
+    doctor:
+        uses: ./.github/workflows/doctor.yml
+
+    cloudflare-deploy:
+        permissions:
+            contents: read
+            issues: write
+        uses: ./.github/workflows/cloudflare-deploy.yml
+        with:
+            ci-result: success
+            runtime: node
+            working-directory: test/fixtures/cloudflare
+            dry-run: true
+
+    ssh:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./ssh
+              with:
+                  host: 203.0.113.7
+                  user: deploy
+                  key: fixture-key
+                  known-hosts: 203.0.113.7 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFixtureFixtureFixtureFixtureFixtureFixtu
+                  alias: fixture
+            - name: The host is reachable only by its alias, with the pinned key
+              run: |
+                  grep -qx '  HostName 203.0.113.7' ~/.ssh/config
+                  grep -qx '  StrictHostKeyChecking yes' ~/.ssh/config
+                  grep -q '^fixture ssh-ed25519 ' ~/.ssh/known_hosts
+                  test "$(stat -c %a ~/.ssh/id_fixture)" = 600
+                  test "$(ssh -G fixture | sed -n 's/^hostkeyalias //p')" = fixture
+
     npm-publish:
         permissions:
             contents: read
@@ -456,7 +492,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, image, npm-publish, kamal-action, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, image, npm-publish, kamal-action, doctor, cloudflare-deploy, ssh, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
@@ -470,8 +506,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
-            contents: write
-            pull-requests: write
+            contents: read
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:

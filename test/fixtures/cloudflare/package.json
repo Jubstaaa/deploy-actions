@@ -1,0 +1,10 @@
+{
+    "name": "cloudflare-fixture",
+    "private": true,
+    "scripts": {
+        "build": "node -e \"require('node:fs').accessSync('src/index.js')\""
+    },
+    "devDependencies": {
+        "wrangler": "4.171.0"
+    }
+}
