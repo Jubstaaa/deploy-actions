@@ -2,6 +2,23 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v7.1.2...v8.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* tag images by the content of their deploy paths, push before scanning and cache layers in the registry ([#212](https://github.com/Jubstaaa/deploy-actions/issues/212))
+* **quality-gate:** check against @jubstaa/config 4 and add a shared HTTP hadolint preset ([#205](https://github.com/Jubstaaa/deploy-actions/issues/205))
+
+### Features
+
+* add tauri-release and extension-release reusable workflows ([#209](https://github.com/Jubstaaa/deploy-actions/issues/209)) ([08e4c1a](https://github.com/Jubstaaa/deploy-actions/commit/08e4c1a953d08404e324b398f1040af79704d234))
+* **cloudflare-deploy:** add a dry-run mode and exercise it, doctor, pr-title and ssh in CI ([#208](https://github.com/Jubstaaa/deploy-actions/issues/208)) ([6339362](https://github.com/Jubstaaa/deploy-actions/commit/63393627193f7328f22593f95f6fd7bb13a02f13))
+* **kamal:** share the host deploy lock as host-lock and skip a commit older than the running one ([#211](https://github.com/Jubstaaa/deploy-actions/issues/211)) ([dc5aa92](https://github.com/Jubstaaa/deploy-actions/commit/dc5aa92c05848614261b9275de59e82615c60df3))
+* **playwright-smoke,lighthouse:** check the pushed image and default to two smoke devices ([#206](https://github.com/Jubstaaa/deploy-actions/issues/206)) ([16fb094](https://github.com/Jubstaaa/deploy-actions/commit/16fb09478bcb455f6a3aa5b23953d81052837d59))
+* **quality-gate:** check against @jubstaa/config 4 and add a shared HTTP hadolint preset ([#205](https://github.com/Jubstaaa/deploy-actions/issues/205)) ([498f732](https://github.com/Jubstaaa/deploy-actions/commit/498f732e96391441a0c84b5447d0088782d05caa))
+* tag images by the content of their deploy paths, push before scanning and cache layers in the registry ([#212](https://github.com/Jubstaaa/deploy-actions/issues/212)) ([e344b98](https://github.com/Jubstaaa/deploy-actions/commit/e344b983cb80fb54797179e48b20d1770b67d4cf))
+
 ## [7.1.2](https://github.com/Jubstaaa/deploy-actions/compare/v7.1.1...v7.1.2) (2026-12-11)
 
 
