@@ -1,3 +1,2 @@
 #!/usr/bin/env bash
-# Stand-in for skopeo: records the call.
 printf 'skopeo %s\n' "$*" >>"${FAKE_LOG:?}"

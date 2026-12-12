@@ -9,8 +9,6 @@ require_name() {
     [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || fail "$1 must match [A-Za-z0-9._-]+, got '$2'"
 }
 
-# Host and user go into ~/.ssh/config, where a newline would add directives
-# such as ProxyCommand, so only hostname, IP and login-name characters pass.
 require_ssh_target() {
     [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$|^[0-9A-Fa-f:]+$ ]] || fail "host must be a hostname or an IP address, got '$1'"
     [[ "$2" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "user must be a login name, got '$2'"

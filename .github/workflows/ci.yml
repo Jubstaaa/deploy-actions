@@ -240,7 +240,6 @@ jobs:
               working-directory: playwright-smoke
               run: |
                   SMOKE_PATHS=/challenge-frame bun run test --retries 0
-                  # Off, the run fails on the frame's own lines, which proves the frame loaded and logged.
                   if SMOKE_PATHS=/challenge-frame SMOKE_IGNORE_CHALLENGE_FRAMES=false bun run test --retries 0 > off.log 2>&1; then exit 1; fi
                   grep -F 'console: %c%d font-size:0;color:transparent NaN' off.log
                   if SMOKE_PATHS=/challenge-page bun run test --retries 0 > page.log 2>&1; then exit 1; fi

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Stand-in for ssh: records the host, the remote command and what arrived on stdin,
-# and prints FAKE_SSH_OUTPUT (FAKE_SSH_NAMES for a --format {{.Names}} listing); a command containing FAKE_SSH_FAIL fails.
-# A flock command stands for the host deploy lock: it prints "locked" unless FAKE_LOCK_BUSY is set,
-# then holds the lock until stdin closes and records the release.
 printf 'ssh %s\n' "$*" >>"${FAKE_LOG:?}"
 if [[ "$*" == *" flock "* ]]; then
     [[ -z "${FAKE_LOCK_BUSY:-}" ]] || exit 1

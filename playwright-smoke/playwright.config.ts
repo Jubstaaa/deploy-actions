@@ -13,9 +13,6 @@ const [firstBaseUrl] = lines(env.SMOKE_BASE_URLS);
 const startUrl = env.SMOKE_START_URL ?? '';
 const startTimeout = 120_000;
 
-// With start-url, start-command serves plain HTTP there and Caddy serves it over
-// HTTPS at the first base-url with a self-signed certificate, so only local runs
-// ignore certificate errors.
 const localServers = env.SMOKE_START_COMMAND
     ? [
           {
