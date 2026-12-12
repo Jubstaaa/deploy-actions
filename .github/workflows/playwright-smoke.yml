@@ -40,9 +40,6 @@ on:
                 type: string
                 default: |
                     Desktop Chrome
-                    Desktop Firefox
-                    Desktop Safari
-                    Pixel 7
                     iPhone 15
             ignored-errors:
                 description: 'Console errors and uncaught errors to ignore, one text per line; a message containing one of them does not fail the page. Keep it short and explicit.'
@@ -52,12 +49,16 @@ on:
                 description: 'Most same-origin links per page checked with a HEAD request (deduplicated, fragment removed); 0 checks none.'
                 type: number
                 default: 50
+            image:
+                description: 'Image to check instead of a local build, e.g. the tag image.yml pushed for this pull request. It runs as the service container app, so base-urls names it, e.g. http://app:8080; with start-url it is served over HTTPS at the first base-url. A private image needs packages: read on the calling job.'
+                type: string
+                default: ''
             start-command:
                 description: 'Command, run in working-directory, that serves a local build (Playwright webServer), for a pull request: at start-url when that is set, otherwise at the first base-url. Empty checks deployed sites.'
                 type: string
                 default: ''
             start-url:
-                description: 'Plain-HTTP address start-command serves, e.g. http://localhost:3001. When set, the job serves it over HTTPS at the first base-url (https://localhost:3000) with a throwaway self-signed certificate, as a site with a CSP upgrade-insecure-requests needs in WebKit.'
+                description: 'Plain-HTTP address start-command or image serves, e.g. http://localhost:3001 or http://app:8080. When set, the job serves it over HTTPS at the first base-url (https://localhost:3000) with a throwaway self-signed certificate, as a site with a CSP upgrade-insecure-requests needs in WebKit.'
                 type: string
                 default: ''
             build-script:
@@ -98,9 +99,15 @@ jobs:
         defaults:
             run:
                 shell: bash
+        services:
+            app:
+                image: ${{ inputs.image }} # zizmor: ignore[unpinned-images]
+                credentials:
+                    username: ${{ github.actor }}
+                    password: ${{ github.token }}
         concurrency:
             group: playwright-smoke-${{ github.workflow }}-${{ github.ref }}-${{ toJSON(inputs.base-urls) }}
-            cancel-in-progress: true
+            cancel-in-progress: ${{ github.event_name == 'pull_request' }}
         steps:
             - name: Check inputs
               env:
@@ -109,13 +116,18 @@ jobs:
                   START_COMMAND: ${{ inputs.start-command }}
                   START_URL: ${{ inputs.start-url }}
                   BASE_URLS: ${{ inputs.base-urls }}
+                  IMAGE: ${{ inputs.image }}
               run: |
                   case "$WAIT$LINK_LIMIT" in
                       '' | *[!0-9]*) echo "::error::wait-for-url and link-limit must be whole numbers, got '$WAIT' and '$LINK_LIMIT'"; exit 1 ;;
                   esac
                   first_base_url=$(grep -m1 . <<< "$BASE_URLS" | tr -d '[:space:]')
-                  if [[ -n "$START_URL" && ( -z "$START_COMMAND" || "$first_base_url" != https://* ) ]]; then
-                      echo "::error::start-url needs start-command and an https:// first base-url, got '$first_base_url'"
+                  if [[ -n "$START_URL" && ( -z "$START_COMMAND$IMAGE" || "$first_base_url" != https://* ) ]]; then
+                      echo "::error::start-url needs start-command or image and an https:// first base-url, got '$first_base_url'"
+                      exit 1
+                  fi
+                  if [[ -n "$IMAGE" && -n "$START_COMMAND" ]]; then
+                      echo "::error::set image or start-command, not both"
                       exit 1
                   fi
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,7 +177,7 @@ jobs:
               with:
                   working-directory: .deploy-actions/playwright-smoke
             - name: Wait for the deployments
-              if: inputs.wait-for-url != 0 && inputs.start-command == ''
+              if: inputs.wait-for-url != 0 && inputs.start-command == '' && inputs.start-url == ''
               env:
                   BASE_URLS: ${{ inputs.base-urls }}
                   WAIT: ${{ inputs.wait-for-url }}

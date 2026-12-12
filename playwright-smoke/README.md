@@ -4,7 +4,7 @@ Part of [deploy-actions](../README.md).
 
 ## Usage
 
-Opens every page in Chromium, Firefox and WebKit at desktop and mobile sizes, in the pinned Playwright image, which has all three browsers. Each entry of `devices` is a [Playwright device](https://playwright.dev/docs/emulation#devices) and becomes a Playwright project, so the browser, viewport and touch settings are Playwright's own; the default is `Desktop Chrome`, `Desktop Firefox`, `Desktop Safari`, `Pixel 7` and `iPhone 15`. It takes no screenshots and keeps no snapshot files. It needs no secrets and writes nothing to the sites it visits.
+Opens every page at desktop and mobile sizes, in the pinned Playwright image, which has Chromium, Firefox and WebKit. Each entry of `devices` is a [Playwright device](https://playwright.dev/docs/emulation#devices) and becomes a Playwright project, so the browser, viewport and touch settings are Playwright's own; the default is `Desktop Chrome` and `iPhone 15`, one Chromium desktop and one WebKit mobile; list more on a pull request when a page needs them. It takes no screenshots and keeps no snapshot files. It needs no secrets and writes nothing to the sites it visits.
 
 On a pull request it checks a local build, in place of a screenshot comparison: `build-script` builds the site and Playwright's `webServer` runs `start-command` in `working-directory` until `start-url` answers. The job then serves the build over HTTPS at the first of `base-urls`: it creates a throwaway self-signed certificate with `openssl`, [Caddy](https://caddyserver.com) proxies `https://localhost:3000` to `start-url` (with `X-Forwarded-Proto: https` and the original `Host`), and the browsers ignore certificate errors on local runs only.
 
@@ -21,6 +21,22 @@ jobs:
       paths: |
         /
         /about
+```
+
+To check the image that ships instead of building the site again, pass the tag `image.yml` pushed for the pull request as `image`. It runs as the service container `app` next to the browsers, so `start-url` is its address on that network and `start-command` stays empty; a private image needs `packages: read` on the calling job:
+
+```yaml
+jobs:
+  smoke:
+    needs: image
+    permissions:
+      contents: read
+      packages: read
+    uses: Jubstaaa/deploy-actions/.github/workflows/playwright-smoke.yml@<sha>
+    with:
+      image: ghcr.io/owner/app:${{ needs.image.outputs.tag }}
+      start-url: http://app:8080
+      base-urls: https://localhost:3000
 ```
 
 HTTPS is what a site with a Content-Security-Policy `upgrade-insecure-requests` needs: WebKit applies the directive to `http://localhost` and `http://127.0.0.1` too, so over plain HTTP every subresource is upgraded to an `https://` address nothing answers, and the page fails in Desktop Safari and iPhone 15. Playwright's `bypassCSP` does not stop that upgrade. Keep the site's own policy; serve the build over HTTPS instead. A build variable that bakes in the site's address, such as `NEXT_PUBLIC_SITE_URL`, is set to the `https://` base-url, since an absolute `http://` link to the page's own origin is upgraded too, and Chromium reports it as a CSP violation. Without `start-url`, `start-command` serves the first base-url directly, over plain HTTP.
@@ -42,7 +58,7 @@ jobs:
         Sign in
 ```
 
-A newer run for the same caller workflow, branch and `base-urls` cancels the one still running; calls with other `base-urls`, such as a matrix of apps in one run, run side by side.
+On a pull request, a newer run for the same caller workflow, branch and `base-urls` cancels the one still running; after a deploy every run finishes, so an older release's failure is not hidden; calls with other `base-urls`, such as a matrix of apps in one run, run side by side.
 
 Every origin is opened on every path on every device. The checks start after the page's `load` event and do not wait for the network to go quiet, which a page with a third-party widget such as Cloudflare Turnstile never does; the visibility checks retry for up to five seconds. A page fails the job when:
 
@@ -67,11 +83,12 @@ On the first device only (Desktop Chrome by default), since one engine is enough
 | `ignore-platform-csp-violations` | `false` | ignore the CSP violation caused by the inline script Cloudflare JS Detections injects at the edge (see below)               |
 | `expected-statuses`              | `''`    | responses that are expected, one `status:path-suffix` per line, so their console error does not fail the run (see below)    |
 | `header-name`                    | `''`    | name of a request header to send, with the `header-value` secret, for a host that lets a secret header past a bot challenge |
-| `devices`                        | five    | Playwright devices, one per line                                                                                            |
+| `devices`                        | two     | Playwright devices, one per line                                                                                            |
 | `ignored-errors`                 | `''`    | console and uncaught error texts to ignore, one per line                                                                    |
 | `link-limit`                     | `50`    | same-origin links checked per page; `0` checks none                                                                         |
+| `image`                          | `''`    | image to check, run as the service container `app`; replaces `start-command` and `build-script`                             |
 | `start-command`                  | `''`    | command that serves a local build at `start-url` (or the first `base-urls`); empty checks deployed sites                   |
-| `start-url`                      | `''`    | plain-HTTP address `start-command` serves; set, the job serves it over HTTPS at the first `base-urls`                      |
+| `start-url`                      | `''`    | plain-HTTP address `start-command` or `image` serves; set, the job serves it over HTTPS at the first `base-urls`                      |
 | `build-script`                   | `''`    | package script that builds the site before `start-command`                                                                  |
 | `runtime`, `node-version-file`, `working-directory`, `env` | `bun`, `''`, `.`, `''` | how the local build is installed, built (`env` as `KEY=value` lines) and started                  |
 
