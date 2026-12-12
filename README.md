@@ -101,6 +101,24 @@ Writes an SSH config entry with a pinned host key, so a spoofed host is refused 
     known-hosts: ${{ secrets.DO_KNOWN_HOSTS }}
 ```
 
+### `host-lock`
+
+Runs a script on a host while holding the host-wide deploy lock, `flock` on `/run/lock/kamal-deploy.lock`, the lock `kamal` takes on every host for the whole deploy. Apps that share a host then never pull, deploy, prune or reload at the same moment, across repositories, which neither a workflow `concurrency` group nor Kamal's per-app lock does. The script goes to `sh` on stdin. A host timer, such as an image prune or an env reload, wraps its command in `flock /run/lock/kamal-deploy.lock` itself.
+
+```yaml
+- uses: Jubstaaa/deploy-actions/ssh@<sha>
+  with:
+    host: ${{ secrets.DO_HOST }}
+    user: deploy
+    key: ${{ secrets.DEPLOY_SSH_KEY }}
+    known-hosts: ${{ secrets.DO_KNOWN_HOSTS }}
+- uses: Jubstaaa/deploy-actions/host-lock@<sha>
+  with:
+    run: |
+      cd /opt/stacks/glitchtip
+      docker compose up -d --remove-orphans
+```
+
 ### `image-tag` and `kamal`
 
 Build once, deploy what was tested. Most apps call them through [`kamal-deploy`](#kamal-deploy-reusable-workflow). `image-tag` names the image by the checkout's git tree (`git rev-parse HEAD^{tree}`). The pull request builds, scans and pushes that tag with `docker/build-push-action` and attests it with `actions/attest-build-provenance` (subject the pushed `digest`). A squash merge of an up-to-date branch has the same tree, so on main `image-tag` finds the image, and trusts it only if its provenance attestation verifies for this repository on a GitHub-hosted runner and the attested commit has exactly this tree. That commit comes from GitHub's OIDC token, not from the workflow, and its tree includes `.github/workflows`, so the workflow that signed is the one main would run itself. The signer must be a workflow of the repository or this repository's `image.yml` or `kamal-deploy.yml`, which build for their callers. The tag alone proves nothing: any workflow that can push to the registry could push it, including an action version a dependency update brings in. With `promote-to: ${{ github.sha }}` the verified digest gets the main commit's SHA as its tag, a name no pull request can know in advance, and that tag is what Kamal deploys. Main builds, scans and pushes the SHA tag itself when nothing verified exists, for example after merging a branch that was behind, or in a private repository without attestations. Images need the label `service=<kamal service>`, which Kamal checks.
@@ -120,6 +138,8 @@ The pull-request job needs `packages: write`, `id-token: write` and `attestation
 Pull-request runs can write to the image's package, so any tag there, an old main SHA included, could be re-pushed by a hostile step. The deploy job therefore checks out the commit it deploys, refuses a rollback commit that is not on main, and runs `image-tag` with `tag: <that SHA>`: the image must be attested from a commit with that commit's tree, and `kamal` gets the verified digest.
 
 `kamal` deploys a verified tag with the official Kamal image (`kamal deploy --skip-push --version <tag>`), pinned by digest. The repository keeps `config/deploy.yml` and `.kamal/secrets` (`KAMAL_REGISTRY_PASSWORD=$KAMAL_REGISTRY_PASSWORD`). The `ssh` action runs first and pins the host key; `deploy.yml` lists its alias under `servers` with `ssh: {user: deploy, config: true}`, because Kamal otherwise connects as root. Kamal runs as the runner's user, so OpenSSH accepts the mounted config.
+
+Deploys of one app are serialized but not ordered, so a commit that arrives after a newer one would replace it. `kamal` asks the GitHub compare API whether `version` is behind the commit the hosts run and skips it if so; `allow-older: true` deploys it anyway, which `kamal-deploy` sets for a rollback (`version`).
 
 Kamal pulls by tag and cannot pin a digest, so the action brings its own `pre-deploy` hook. Kamal runs it after every host has pulled the image and before anything boots; it fails the deploy unless each host's image is the digest `image-tag` verified. A tag re-pushed between the check and the pull therefore never runs. `deploy.yml` must use the action's hooks; the action refuses a config without that line:
 
@@ -393,7 +413,7 @@ Building blocks of the workflows above: `setup-alint` installs the pinned alint 
 
 ## Development
 
-`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `image-tag`, `eas-build`, `release-please` and `deploy-alert` scripts against fake `docker`, `ssh`, `curl` and `gh`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
+`shellcheck` and `actionlint` lint every script and workflow; `bats test` runs the `kamal`, `host-lock`, `image-tag`, `eas-build`, `release-please` and `deploy-alert` scripts against fake `docker`, `ssh`, `curl` and `gh`, and real `sqlite3` (Linux, GNU coreutils). CI also runs `quality-gate` against the bun and npm fixtures in `test/fixtures/quality-gate/` and `lighthouse` against the static site in `test/fixtures/lighthouse/site`.
 
 ## License
 

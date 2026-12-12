@@ -335,3 +335,34 @@ with_history() {
     [ "$status" -eq 0 ]
     grep -q ' deploy --skip-push ' "$FAKE_LOG"
 }
+
+@test "a commit older than the running one is skipped" {
+    old=$(printf 'b%.0s' {1..40})
+    new=$(printf 'c%.0s' {1..40})
+    GITHUB_REPOSITORY=owner/app FAKE_COMPARE_STATUS=behind FAKE_KAMAL_VERSIONS="$new\n" VERSION=$old run "$script"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Skipped: $old is an ancestor of the running $new"* ]]
+    grep -qx 'deployed=false' "$GITHUB_OUTPUT"
+    grep -q "compare/$new...$old" "$FAKE_LOG"
+    ! grep -q ' build pull ' "$FAKE_LOG"
+}
+
+@test "a rollback deploys an older commit" {
+    old=$(printf 'b%.0s' {1..40})
+    new=$(printf 'c%.0s' {1..40})
+    ALLOW_OLDER=true GITHUB_REPOSITORY=owner/app FAKE_COMPARE_STATUS=behind FAKE_KAMAL_VERSIONS="$new\n" VERSION=$old run "$script"
+    [ "$status" -eq 0 ]
+    grep -q " deploy --skip-push --version $old " "$FAKE_LOG"
+}
+
+@test "a newer commit is deployed, and an unknown order deploys too" {
+    old=$(printf 'b%.0s' {1..40})
+    new=$(printf 'c%.0s' {1..40})
+    GITHUB_REPOSITORY=owner/app FAKE_COMPARE_STATUS=ahead FAKE_KAMAL_VERSIONS="$old\n" VERSION=$new run "$script"
+    [ "$status" -eq 0 ]
+    grep -q " deploy --skip-push --version $new " "$FAKE_LOG"
+    : >"$FAKE_LOG"
+    GITHUB_REPOSITORY=owner/app FAKE_KAMAL_VERSIONS="$old\n" VERSION=$new run "$script"
+    [ "$status" -eq 0 ]
+    grep -q " deploy --skip-push --version $new " "$FAKE_LOG"
+}

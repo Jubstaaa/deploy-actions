@@ -43,6 +43,17 @@ inputs:
             discarding every write since, then deploy `version`.
         required: false
         default: 'false'
+    allow-older:
+        description: >-
+            Deploy `version` even when it is an ancestor of the commit the hosts run. Left false, an older
+            commit that arrives after a newer one (two deploys queued out of order) is skipped; set it for a
+            rollback.
+        required: false
+        default: 'false'
+    github-token:
+        description: Token that reads the repository's commits, to tell whether `version` is older than the running one.
+        required: false
+        default: ${{ github.token }}
     config-file:
         description: Kamal config file.
         required: false
@@ -121,6 +132,8 @@ runs:
               SQLITE_DBS: ${{ inputs.sqlite-dbs }}
               KEEP_SNAPSHOTS: ${{ inputs.keep-snapshots }}
               RESTORE_SNAPSHOT: ${{ inputs.restore-snapshot }}
+              ALLOW_OLDER: ${{ inputs.allow-older }}
+              GH_TOKEN: ${{ inputs.github-token }}
               DEPLOY_PATHS: ${{ inputs.deploy-paths }}
               HOST_LOCK_TIMEOUT: ${{ inputs.host-lock-timeout }}
           run: '"$GITHUB_ACTION_PATH/deploy.sh"'

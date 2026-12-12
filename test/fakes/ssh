@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 printf 'ssh %s\n' "$*" >>"${FAKE_LOG:?}"
-if [[ "$*" == *" flock "* ]]; then
+if [[ "$*" == *" flock "*"echo locked"* ]]; then
     [[ -z "${FAKE_LOCK_BUSY:-}" ]] || exit 1
     echo locked
     cat >/dev/null
