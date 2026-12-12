@@ -294,7 +294,7 @@ with_history() {
     commit src/app.ts >/dev/null
     running=$(commit Dockerfile)
     export FAKE_KAMAL_VERSIONS="$running\n"
-    export DEPLOY_PATHS=$'.\n:(exclude).github\n:(exclude,glob)*.md\n:(exclude)docs'
+    unset DEPLOY_PATHS
 }
 
 @test "a release that changes nothing under the deploy paths is not deployed" {
@@ -322,9 +322,9 @@ with_history() {
     grep -q ' deploy --skip-push ' "$FAKE_LOG"
 }
 
-@test "without deploy paths every new version is deployed" {
+@test "deploy paths . deploys every new version" {
     with_history
-    DEPLOY_PATHS= VERSION=$(commit README.md) run "$script"
+    DEPLOY_PATHS=. VERSION=$(commit README.md) run "$script"
     [ "$status" -eq 0 ]
     grep -q ' deploy --skip-push ' "$FAKE_LOG"
 }

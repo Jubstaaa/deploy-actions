@@ -1,0 +1,8 @@
+.
+:(exclude).github
+:(exclude,glob)*.md
+:(exclude)docs
+:(exclude).devcontainer
+:(exclude)compose.yaml
+:(exclude)lefthook.yml
+:(exclude)renovate.json
