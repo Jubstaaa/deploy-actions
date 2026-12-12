@@ -380,7 +380,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 ```
 
-`env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`, and `extra-config` deploys a second Worker after the site. Roll back with `cloudflare-rollback`.
+`env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`, and `extra-config` deploys a second Worker after the site. `dry-run: true` builds and bundles with `wrangler deploy --dry-run` without secrets, environment or upload, which this repository's CI runs against a fixture Worker. Roll back with `cloudflare-rollback`.
 
 ### `tauri-release` (reusable workflow)
 
