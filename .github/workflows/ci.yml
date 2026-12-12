@@ -43,11 +43,14 @@ jobs:
                 include:
                     - runtime: bun
                       node-version-file: ''
+                      hadolint-preset: http
                     - runtime: node
                       node-version-file: test/fixtures/quality-gate/node/.nvmrc
+                      hadolint-preset: ''
         uses: ./.github/workflows/quality-gate.yml
         with:
             runtime: ${{ matrix.runtime }}
+            hadolint-preset: ${{ matrix.hadolint-preset }}
             node-version-file: ${{ matrix.node-version-file }}
             working-directory: test/fixtures/quality-gate/${{ matrix.runtime }}
             gitleaks: true
