@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.0...v8.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **quality-gate:** check against @jubstaa/config 4.2.0 so the http hadolint preset resolves ([#213](https://github.com/Jubstaaa/deploy-actions/issues/213)) ([a1ab7cf](https://github.com/Jubstaaa/deploy-actions/commit/a1ab7cf75db7194d46f20a741b94e0d9cfb86f42))
+
 ## [8.0.0](https://github.com/Jubstaaa/deploy-actions/compare/v7.1.2...v8.0.0) (2026-12-12)
 
 
