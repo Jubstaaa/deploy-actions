@@ -1,10 +1,12 @@
 name: Build-once image tag
 description: >-
-    Names an image by the git tree of the checkout and looks for a trusted build of
-    it. An image counts only when its GitHub build-provenance attestation verifies
-    for this repository and the attested commit has exactly this tree; a squash
-    merge of an up-to-date pull request has the same tree as its head, so main
-    reuses the image the pull request built and tested. With promote-to, the
+    Names an image by the content of the files it is built from (deploy-paths) and
+    looks for a trusted build of it. An image counts only when its GitHub
+    build-provenance attestation verifies for this repository and the attested
+    commit has exactly this tree, or is an ancestor of this commit with nothing
+    under deploy-paths changed since; a squash merge of an up-to-date pull request
+    has the same tree as its head, so main reuses the image the pull request built
+    and tested, and a docs-only change reuses the image of the commit before it. With promote-to, the
     verified digest is also tagged under that name (main's commit SHA, which no
     pull request can know in advance) for the deploy. Needs a checkout, a registry
     login and GH_TOKEN with attestations and contents read.
@@ -19,13 +21,17 @@ inputs:
             commit with the checkout's tree, so a re-pushed tag is refused.
         required: false
         default: ""
+    deploy-paths:
+        description: Git pathspecs, one per line, of the files the image is built from. Empty uses lib/deploy-paths, the list the kamal action uses.
+        required: false
+        default: ""
     promote-to:
         description: Tag to give a verified image, normally github.sha on main; empty tags nothing.
         required: false
         default: ""
 outputs:
     tag:
-        description: The tag looked up, the tree hash unless tag was given; a pull request pushes its build under it.
+        description: The tag looked up, the content hash of deploy-paths unless tag was given; a pull request pushes its build under it.
         value: ${{ steps.tag.outputs.tag }}
     found:
         description: true when a verified image of this tree exists (and was promoted).
@@ -51,4 +57,5 @@ runs:
               IMAGE: ${{ inputs.image }}
               TAG: ${{ inputs.tag }}
               PROMOTE_TO: ${{ inputs.promote-to }}
+              DEPLOY_PATHS: ${{ inputs.deploy-paths }}
           run: '"$GITHUB_ACTION_PATH/tag.sh"'

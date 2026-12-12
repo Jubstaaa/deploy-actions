@@ -40,7 +40,11 @@ on:
                 type: string
                 default: Dockerfile
             build-args:
-                description: 'Build arguments, KEY=value lines, for the image built on main when no verified pull-request image has this tree. Values are recorded in the run log, so never secrets.'
+                description: 'Build arguments, KEY=value lines, for the image built on main when no verified pull-request image has these deploy paths. RELEASE_ID is always passed, the content hash of deploy-paths, as image.yml does on the pull request. Values are recorded in the run log, so never secrets.'
+                type: string
+                default: ''
+            deploy-paths:
+                description: 'Git pathspecs, one per line, of the files the image is built from; empty uses the shared list in lib/deploy-paths. Pass the same value to image.yml.'
                 type: string
                 default: ''
             cloudflare-zone-id:
@@ -101,6 +105,7 @@ jobs:
               uses: ./.deploy-actions/image-tag
               with:
                   image: ${{ inputs.image }}
+                  deploy-paths: ${{ inputs.deploy-paths }}
                   promote-to: ${{ github.sha }}
               env:
                   GH_TOKEN: ${{ github.token }}
@@ -114,35 +119,32 @@ jobs:
                   echo /.deploy-actions >> "$ignore_file"
             - if: steps.tree.outputs.found != 'true'
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-            - if: steps.tree.outputs.found != 'true'
-              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
               with:
-                  context: .
-                  file: ${{ inputs.file }}
-                  load: true
-                  tags: ${{ inputs.image }}:${{ github.sha }}
-                  build-args: ${{ inputs.build-args }}
-                  cache-from: type=gha
-                  cache-to: type=gha,mode=max
-            - if: steps.tree.outputs.found != 'true'
-              uses: ./.deploy-actions/image-scan
-              with:
-                  image: ${{ inputs.image }}:${{ github.sha }}
-            - id: push
+                  cleanup: false
+            - id: build
               if: steps.tree.outputs.found != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
               with:
                   context: .
                   file: ${{ inputs.file }}
                   push: true
-                  tags: ${{ inputs.image }}:${{ github.sha }}
-                  build-args: ${{ inputs.build-args }}
-                  cache-from: type=gha
-            - if: steps.push.outputs.digest
+                  tags: |
+                      ${{ inputs.image }}:${{ steps.tree.outputs.tag }}
+                      ${{ inputs.image }}:${{ github.sha }}
+                  build-args: |
+                      RELEASE_ID=${{ steps.tree.outputs.tag }}
+                      ${{ inputs.build-args }}
+                  cache-from: type=registry,ref=${{ inputs.image }}:buildcache
+                  cache-to: type=registry,ref=${{ inputs.image }}:buildcache,mode=max
+            - if: steps.tree.outputs.found != 'true'
+              uses: ./.deploy-actions/image-scan
+              with:
+                  image: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
+            - if: steps.tree.outputs.found != 'true'
               uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
               with:
                   subject-name: ${{ inputs.image }}
-                  subject-digest: ${{ steps.push.outputs.digest }}
+                  subject-digest: ${{ steps.build.outputs.digest }}
 
     deploy:
         needs: image
@@ -197,6 +199,7 @@ jobs:
               with:
                   image: ${{ inputs.image }}
                   tag: ${{ env.VERSION }}
+                  deploy-paths: ${{ inputs.deploy-paths }}
               env:
                   GH_TOKEN: ${{ github.token }}
             - name: Refuse an unverified image
@@ -223,6 +226,7 @@ jobs:
                   sqlite-dbs: ${{ inputs.sqlite-dbs }}
                   restore-snapshot: ${{ inputs.restore-snapshot }}
                   allow-older: ${{ inputs.version != '' }}
+                  deploy-paths: ${{ inputs.deploy-paths }}
                   cloudflare-zone-id: ${{ inputs.cloudflare-zone-id }}
                   cloudflare-purge-hosts: ${{ inputs.cloudflare-purge-hosts }}
                   cloudflare-purge-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}

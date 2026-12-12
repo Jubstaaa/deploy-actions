@@ -76,17 +76,11 @@ inputs:
         description: >-
             Git pathspecs, one per line, of the files the image is built from. When the hosts run an earlier
             commit and nothing under these paths changed between it and `version`, nothing is deployed. Empty
-            deploys every new version. The version already running is never deployed again.
+            uses the shared list in lib/deploy-paths (everything but .github, Markdown, docs, the dev environment,
+            lefthook.yml and renovate.json); `.` deploys every new version. The version already running is never
+            deployed again.
         required: false
-        default: |
-            .
-            :(exclude).github
-            :(exclude,glob)*.md
-            :(exclude)docs
-            :(exclude).devcontainer
-            :(exclude)compose.yaml
-            :(exclude)lefthook.yml
-            :(exclude)renovate.json
+        default: ''
     host-lock-timeout:
         description: >-
             Seconds to wait for the deploy lock of each host (flock on /run/lock/kamal-deploy.lock, held over

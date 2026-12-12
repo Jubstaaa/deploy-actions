@@ -12,16 +12,20 @@ on:
                 type: string
                 default: Dockerfile
             build-args:
-                description: 'Build arguments, KEY=value lines. With push they must equal the build-args kamal-deploy uses on main, because main deploys this build. Values are recorded in the run log, so never secrets.'
+                description: 'Build arguments, KEY=value lines. With push they must equal the build-args kamal-deploy uses on main, because main deploys this build. RELEASE_ID is always passed: the content hash of deploy-paths, the same on the pull request and on main, so use it instead of the commit SHA. Values are recorded in the run log, so never secrets.'
                 type: string
                 default: ''
             push:
-                description: 'Push the scanned build under the tag of its git tree and attest it, so kamal-deploy on main deploys this build instead of building again. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
+                description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. Writes the layer cache to <image>:buildcache. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
                 type: boolean
                 default: false
+            deploy-paths:
+                description: 'Git pathspecs, one per line, of the files the image is built from; empty uses the shared list kamal-deploy uses. A change outside them reuses the image already built.'
+                type: string
+                default: ''
         outputs:
             tag:
-                description: 'Tag of the build: the git tree hash with push, the commit SHA without.'
+                description: 'Tag of the build: the content hash of deploy-paths.'
                 value: ${{ jobs.image.outputs.tag }}
 
 jobs:
@@ -50,16 +54,16 @@ jobs:
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
             - id: tree
-              if: env.PUSH == 'true'
               uses: ./.deploy-actions/image-tag
               with:
                   image: ${{ inputs.image }}
+                  deploy-paths: ${{ inputs.deploy-paths }}
               env:
                   GH_TOKEN: ${{ github.token }}
             - id: tag
               env:
                   TREE_TAG: ${{ steps.tree.outputs.tag }}
-              run: echo "tag=${TREE_TAG:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+              run: echo "tag=$TREE_TAG" >> "$GITHUB_OUTPUT"
             - name: Keep the deploy-actions checkout out of the build context
               if: steps.tree.outputs.found != 'true'
               env:
@@ -70,34 +74,28 @@ jobs:
                   echo /.deploy-actions >> "$ignore_file"
             - if: steps.tree.outputs.found != 'true'
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-            - name: Build
+              with:
+                  cleanup: false
+            - id: build
               if: steps.tree.outputs.found != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
               with:
                   context: .
                   file: ${{ inputs.file }}
-                  load: true
-                  push: false
+                  load: ${{ env.PUSH != 'true' }}
+                  push: ${{ env.PUSH == 'true' }}
                   tags: ${{ inputs.image }}:${{ steps.tag.outputs.tag }}
-                  build-args: ${{ inputs.build-args }}
-                  cache-from: type=gha
-                  cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
+                  build-args: |
+                      RELEASE_ID=${{ steps.tag.outputs.tag }}
+                      ${{ inputs.build-args }}
+                  cache-from: type=registry,ref=${{ inputs.image }}:buildcache
+                  cache-to: ${{ env.PUSH == 'true' && format('type=registry,ref={0}:buildcache,mode=max', inputs.image) || '' }}
             - if: steps.tree.outputs.found != 'true'
               uses: ./.deploy-actions/image-scan
               with:
-                  image: ${{ inputs.image }}:${{ steps.tag.outputs.tag }}
-            - id: push
-              if: steps.tree.outputs.found != 'true' && env.PUSH == 'true'
-              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-              with:
-                  context: .
-                  file: ${{ inputs.file }}
-                  push: true
-                  tags: ${{ inputs.image }}:${{ steps.tag.outputs.tag }}
-                  build-args: ${{ inputs.build-args }}
-                  cache-from: type=gha
-            - if: steps.push.outputs.digest
+                  image: ${{ env.PUSH == 'true' && format('{0}@{1}', inputs.image, steps.build.outputs.digest) || format('{0}:{1}', inputs.image, steps.tag.outputs.tag) }}
+            - if: steps.tree.outputs.found != 'true' && env.PUSH == 'true'
               uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
               with:
                   subject-name: ${{ inputs.image }}
-                  subject-digest: ${{ steps.push.outputs.digest }}
+                  subject-digest: ${{ steps.build.outputs.digest }}

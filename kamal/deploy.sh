@@ -15,7 +15,7 @@ lock_timeout=${HOST_LOCK_TIMEOUT:-600}
 paths=()
 while IFS= read -r path; do
     [[ -z "$path" ]] || paths+=("$path")
-done <<<"${DEPLOY_PATHS:-}"
+done <<<"${DEPLOY_PATHS:-$(cat "$(dirname "$0")/../lib/deploy-paths")}"
 [[ -n "${KAMAL_REGISTRY_PASSWORD:-}" ]] || fail "registry-password is empty"
 [[ -f "$HOME/.ssh/config" ]] || fail "no ~/.ssh/config: run the ssh action first"
 [[ -f "$CONFIG_FILE" ]] || fail "no Kamal config at $CONFIG_FILE"

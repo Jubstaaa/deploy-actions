@@ -16,12 +16,21 @@ setup() {
     git add file
     git -c user.name=t -c user.email=t@example.com commit -qm one
     tree=$(git rev-parse 'HEAD^{tree}')
+    content=$(git ls-files -s | git hash-object --stdin)
+}
+
+commit() {
+    mkdir -p "$(dirname "$1")"
+    echo "$RANDOM" >>"$1"
+    git add -A
+    git -c user.name=t -c user.email=t@example.com commit -qm "change $1"
+    git rev-parse HEAD
 }
 
 @test "an attested image built from this tree is found and promoted" {
     FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree PROMOTE_TO=main-sha run "$script"
     [ "$status" -eq 0 ]
-    grep -qx "tag=$tree" "$GITHUB_OUTPUT"
+    grep -qx "tag=$content" "$GITHUB_OUTPUT"
     grep -qx "found=true" "$GITHUB_OUTPUT"
     grep -qx "digest=$digest" "$GITHUB_OUTPUT"
     grep -q "<attestation> <verify> <oci://$IMAGE@$digest> <--repo> <owner/app> <--deny-self-hosted-runners>" "$FAKE_LOG"
@@ -71,6 +80,52 @@ setup() {
     git -c user.name=t -c user.email=t@example.com merge -q --squash feature
     git -c user.name=t -c user.email=t@example.com commit -qm squashed
     [ "$(git rev-parse 'HEAD^{tree}')" = "$head_tree" ]
+}
+
+@test "the tag is the content of the deploy paths, so a docs or CI change keeps it" {
+    run "$script"
+    first=$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")
+    commit README.md >/dev/null
+    commit .github/workflows/ci.yml >/dev/null
+    : >"$GITHUB_OUTPUT"
+    run "$script"
+    [ "$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")" = "$first" ]
+    commit src/app.ts >/dev/null
+    : >"$GITHUB_OUTPUT"
+    run "$script"
+    [ "$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")" != "$first" ]
+}
+
+@test "deploy-paths narrows what the tag covers" {
+    DEPLOY_PATHS=src run "$script"
+    first=$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")
+    commit file >/dev/null
+    : >"$GITHUB_OUTPUT"
+    DEPLOY_PATHS=src run "$script"
+    [ "$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT")" = "$first" ]
+}
+
+@test "an image attested from an ancestor with the same deploy paths is trusted" {
+    built=$(git rev-parse HEAD)
+    commit README.md >/dev/null
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$built FAKE_COMPARE_STATUS=ahead PROMOTE_TO=main-sha run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    grep -q "compare/$built...$(git rev-parse HEAD)" "$FAKE_LOG"
+}
+
+@test "an ancestor whose deploy paths differ is not trusted" {
+    built=$(git rev-parse HEAD)
+    commit file >/dev/null
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$built FAKE_COMPARE_STATUS=ahead run "$script"
+    grep -qx "found=false" "$GITHUB_OUTPUT"
+}
+
+@test "a commit that is not an ancestor, such as an unmerged pull request, is not trusted for its content alone" {
+    built=$(git rev-parse HEAD)
+    commit README.md >/dev/null
+    FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$built FAKE_COMPARE_STATUS=diverged run "$script"
+    grep -qx "found=false" "$GITHUB_OUTPUT"
 }
 
 @test "a given tag is looked up and still checked against the checkout's tree" {
