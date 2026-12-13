@@ -34,6 +34,8 @@ done
 hooks=$(cd "$(dirname "$0")/hooks" && pwd)
 # shellcheck disable=SC1091
 source "$(dirname "$0")/../lib/host-lock.sh"
+# shellcheck disable=SC1091
+source "$(dirname "$0")/../lib/git-fetch.sh"
 
 kamal() {
     docker run --rm \
@@ -83,7 +85,7 @@ same_build_context() {
     local running=$1
     ((${#paths[@]} > 0)) && [[ "$running" =~ ^[0-9a-f]{40}$ ]] || return 1
     git rev-parse -q --verify "$VERSION^{commit}" >/dev/null 2>&1 || return 1
-    git cat-file -e "$running^{commit}" 2>/dev/null || git fetch -q --depth=1 origin "$running" 2>/dev/null || return 1
+    fetch_commit "$running" || return 1
     git diff --quiet "$running" "$VERSION" -- "${paths[@]}"
 }
 

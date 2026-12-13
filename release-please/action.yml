@@ -21,7 +21,7 @@ inputs:
             Path of a release-please manifest config, for settings the release type
             alone cannot express (extra-files, several packages). Empty uses
             release-please-config.json when the repository has one, and release-type
-            alone otherwise, so the synced workflow needs no per-repository input.
+            alone otherwise, so the caller workflow needs no per-repository input.
         required: false
         default: ''
     manifest-file:

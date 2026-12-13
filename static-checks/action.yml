@@ -1,0 +1,52 @@
+name: Static checks
+description: >-
+    The repository checks that need no package.json: actionlint (with shellcheck)
+    on the workflows, zizmor on .github, and gitleaks over the commits of a pull
+    request or the whole history. Each tool is pinned by an image digest or an
+    action SHA that Renovate updates. Used by quality-gate and doctor; gitleaks
+    needs a checkout with fetch-depth 0.
+inputs:
+    actionlint:
+        description: Lint the workflows with actionlint and shellcheck.
+        required: false
+        default: 'true'
+    zizmor:
+        description: Audit .github with zizmor; medium severity and above fail.
+        required: false
+        default: 'true'
+    gitleaks:
+        description: Scan the commits of the pull request, or the whole history otherwise, for secrets.
+        required: false
+        default: 'false'
+runs:
+    using: composite
+    steps:
+        - name: actionlint
+          if: inputs.actionlint == 'true'
+          shell: bash
+          env:
+              ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          run: docker run --rm -v "$PWD:/repo:ro" -w /repo "$ACTIONLINT_IMAGE" -color
+        - name: zizmor
+          if: inputs.zizmor == 'true'
+          uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+          with:
+              inputs: .github
+              min-severity: medium
+              online-audits: 'false'
+              advanced-security: 'false'
+        - name: gitleaks
+          if: inputs.gitleaks == 'true'
+          shell: bash
+          env:
+              GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+              BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          run: |
+              range="-m HEAD"
+              if [ -n "$BASE_SHA" ]; then
+                  git cat-file -e "$BASE_SHA^{commit}" || { echo "::error::the base commit $BASE_SHA is not in the checkout, so gitleaks would scan nothing"; exit 1; }
+                  range="-m $BASE_SHA..HEAD"
+              fi
+              docker run --rm -v "$PWD:/repo" \
+                  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+                  "$GITLEAKS_IMAGE" git /repo --redact --no-banner --log-opts="$range"

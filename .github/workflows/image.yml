@@ -16,7 +16,7 @@ on:
                 type: string
                 default: ''
             push:
-                description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. Writes the layer cache to <image>:buildcache. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
+                description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. A push to the default branch reads and writes the layer cache <image>:buildcache-main only; every other run reads it and <image>:buildcache-pr and writes <image>:buildcache-pr, so a pull request build never feeds layers to main. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
                 type: boolean
                 default: false
             deploy-paths:
@@ -37,6 +37,7 @@ jobs:
         env:
             IMAGE: ${{ inputs.image }}
             PUSH: ${{ inputs.push && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+            TRUSTED_CACHE: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -90,8 +91,10 @@ jobs:
                   build-args: |
                       RELEASE_ID=${{ steps.tag.outputs.tag }}
                       ${{ inputs.build-args }}
-                  cache-from: type=registry,ref=${{ inputs.image }}:buildcache
-                  cache-to: ${{ env.PUSH == 'true' && format('type=registry,ref={0}:buildcache,mode=max', inputs.image) || '' }}
+                  cache-from: |
+                      type=registry,ref=${{ inputs.image }}:buildcache-main
+                      ${{ env.TRUSTED_CACHE != 'true' && format('type=registry,ref={0}:buildcache-pr', inputs.image) || '' }}
+                  cache-to: ${{ env.PUSH == 'true' && format('type=registry,ref={0}:buildcache-{1},mode=max', inputs.image, env.TRUSTED_CACHE == 'true' && 'main' || 'pr') || '' }}
             - if: steps.tree.outputs.found != 'true'
               uses: ./.deploy-actions/image-scan
               with:

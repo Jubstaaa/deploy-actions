@@ -336,6 +336,23 @@ with_history() {
     grep -q ' deploy --skip-push ' "$FAKE_LOG"
 }
 
+@test "a running version missing from the shallow checkout is fetched with the token" {
+    with_history
+    VERSION=$(commit README.md)
+    git clone -q --depth=1 "file://$PWD" "$BATS_TEST_TMPDIR/shallow"
+    mkdir -p "$BATS_TEST_TMPDIR/shallow/config" "$BATS_TEST_TMPDIR/shallow/.kamal"
+    cp config/deploy.yml "$BATS_TEST_TMPDIR/shallow/config/"
+    : >"$BATS_TEST_TMPDIR/shallow/.kamal/secrets"
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/usr/bin/env bash\nprintf "git %%s\\n" "$*" >>"$FAKE_LOG"\nexec %s "$@"\n' "$(command -v git)" >"$BATS_TEST_TMPDIR/bin/git"
+    chmod +x "$BATS_TEST_TMPDIR/bin/git"
+    cd "$BATS_TEST_TMPDIR/shallow"
+    PATH="$BATS_TEST_TMPDIR/bin:$PATH" GH_TOKEN=fixture-token run "$script"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Already deployed: $running is running"* ]]
+    grep -q "^git -c http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:fixture-token' | base64) fetch -q --depth=1 origin $running$" "$FAKE_LOG"
+}
+
 @test "a commit older than the running one is skipped" {
     old=$(printf 'b%.0s' {1..40})
     new=$(printf 'c%.0s' {1..40})
