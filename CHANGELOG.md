@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.0.3](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.2...v8.0.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* look images up by their tree tag first so a pull request with the same deploy paths cannot hide the merged pull request's image ([#219](https://github.com/Jubstaaa/deploy-actions/issues/219)) ([0f74a0d](https://github.com/Jubstaaa/deploy-actions/commit/0f74a0df64b0e63c8c8af28dfee40d601430d860))
+
 ## [8.0.2](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.1...v8.0.2) (2026-12-13)
 
 
