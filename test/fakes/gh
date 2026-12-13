@@ -7,8 +7,12 @@ case "$*" in
     [[ -z "${FAKE_OPEN_ALERTS:-}" ]] || printf "%s\n" "$FAKE_OPEN_ALERTS"
     ;;
 "attestation verify"*)
-    [[ -n "${FAKE_ATTESTED_SHAS:-}" ]] || { echo "no attestations" >&2; exit 1; }
-    printf "%s\n" "$FAKE_ATTESTED_SHAS"
+    shas=${FAKE_ATTESTED_SHAS:-}
+    for pair in ${FAKE_ATTESTATIONS:-}; do
+        [[ "$3" == *"@${pair%%=*}" ]] && shas=${pair#*=}
+    done
+    [[ -n "$shas" ]] || { echo "no attestations" >&2; exit 1; }
+    printf "%s\n" "$shas"
     ;;
 "api repos/"*"/compare/"*)
     [[ -n "${FAKE_COMPARE_STATUS:-}" ]] || exit 1

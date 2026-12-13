@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"${FAKE_LOG:?}"
 if [[ "$1 $2 $3" == "buildx imagetools inspect" ]]; then
-    [[ -n "${FAKE_IMAGE_DIGEST:-}" ]] || exit 1
-    printf '{"digest":"%s"}\n' "$FAKE_IMAGE_DIGEST"
+    ref=$4
+    digest=${FAKE_IMAGE_DIGEST:-}
+    for pair in ${FAKE_IMAGE_DIGESTS:-}; do
+        [[ "$ref" == *":${pair%%=*}" ]] && digest=${pair#*=}
+    done
+    [[ -n "$digest" ]] || exit 1
+    printf '{"digest":"%s"}\n' "$digest"
     exit 0
 fi
 printf 'env KAMAL_REGISTRY_PASSWORD=%s\n' "${KAMAL_REGISTRY_PASSWORD:-}" >>"$FAKE_LOG"

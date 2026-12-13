@@ -33,6 +33,9 @@ outputs:
     tag:
         description: The tag looked up, the content hash of deploy-paths unless tag was given; a pull request pushes its build under it.
         value: ${{ steps.tag.outputs.tag }}
+    tree-tag:
+        description: tree-<tree of the checkout>, the tag looked up first; a pull request pushes its build under it too, so main finds the image of its exact tree even after another pull request with the same deploy paths re-pushed the content tag.
+        value: ${{ steps.tag.outputs.tree-tag }}
     found:
         description: true when a verified image of this tree exists (and was promoted).
         value: ${{ steps.tag.outputs.found }}
