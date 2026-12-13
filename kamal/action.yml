@@ -29,7 +29,7 @@ inputs:
             Space-separated host paths of SQLite databases the app writes. Each release then snapshots them
             under the running version before it deploys, prunes old snapshots after a healthy release, and on a
             failed release stops the app, restores the snapshot and rolls back, because the new version may
-            have migrated them. Needs exactly one host with /usr/local/bin/app-snapshot (webgooh-stacks) that
+            have migrated them. Needs exactly one host with /usr/local/bin/app-snapshot (Jubstaaa/infra) that
             the SSH user may run with sudo -n.
         required: false
         default: ''
