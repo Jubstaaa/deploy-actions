@@ -301,7 +301,7 @@ jobs:
 
 | Input | Default | Purpose |
 | --- | --- | --- |
-| `tag` | `''` | Release tag, `v1.2.3`. Required unless `dry-run`. |
+| `tag` | `''` | Release tag, `v1.2.3`, or `my-package-v1.2.3` from a release-please component. Required unless `dry-run`. |
 | `runtime` | `bun` | `bun` or `node`, as in `quality-gate`. |
 | `working-directory` | `.` | Directory with `package.json`, the lockfile and `.node-version`. |
 | `scripts` | `''` | Package scripts run before `npm pack`, one per line. `npm pack` runs `prepack`; `prepublishOnly` never runs, so a build kept there goes here. |
@@ -499,7 +499,7 @@ Opens and merges the release pull request from the conventional commits on `main
     private-key: ${{ secrets.APP_PRIVATE_KEY }}
 ```
 
-It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the caller workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`.
+It runs as the last job of CI on `main`, after `check`, so a red main cannot release. A committed `release-please-config.json` switches it to manifest mode, so the caller workflow stays the same everywhere. `major-tag: 'true'` also moves `v1` or `v2` for an action pinned by its major. Outputs: `released`, `tag`, `major`, and `outputs`, every release-please output as JSON for a manifest with several packages (`fromJSON(steps.x.outputs.outputs)['packages/y--tag_name']`).
 
 The token also has `workflows: write`. GitHub refuses to let an App create a tag on a commit whose workflow files differ from `main`'s without it ("Resource not accessible by integration"). That happens whenever a release is cut after main has moved on, for example when the run of the release merge was cancelled and the next push catches up.
 

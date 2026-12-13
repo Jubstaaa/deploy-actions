@@ -42,6 +42,12 @@ outputs:
     major:
         description: The major version of the new release.
         value: ${{ steps.release.outputs.major }}
+    outputs:
+        description: >-
+            Every output of release-please-action as one JSON object, for a manifest
+            with several packages: fromJSON(outputs)['packages/x--release_created'] and
+            fromJSON(outputs)['packages/x--tag_name'].
+        value: ${{ toJSON(steps.release.outputs) }}
 runs:
     using: composite
     steps:
