@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.1.0...v8.2.0) (2026-12-13)
+
+
+### Features
+
+* split the PR build cache from main, one Trivy scan, Renovate-managed tool pins, doctor static checks ([#226](https://github.com/Jubstaaa/deploy-actions/issues/226)) ([af04530](https://github.com/Jubstaaa/deploy-actions/commit/af0453027d584159408b6913dbf251fb93a9a4c5))
+
 ## [8.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.3...v8.1.0) (2026-12-13)
 
 
