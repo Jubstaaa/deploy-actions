@@ -16,13 +16,25 @@ on:
                 type: string
                 default: ''
             push:
-                description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. A push to the default branch reads and writes the layer cache <image>:buildcache-main only; every other run reads it and <image>:buildcache-pr and writes <image>:buildcache-pr, so a pull request build never feeds layers to main. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
+                description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. A push to the default branch or of a tag reads and writes the layer cache <image>:buildcache-main only; every other run reads it and <image>:buildcache-pr and writes <image>:buildcache-pr, so a pull request build never feeds layers to main. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
                 type: boolean
                 default: false
             deploy-paths:
                 description: 'Git pathspecs, one per line, of the files the image is built from; empty uses the shared list kamal-deploy uses. A change outside them reuses the image already built.'
                 type: string
                 default: ''
+            platforms:
+                description: 'Target platforms, comma-separated, e.g. linux/amd64,linux/arm64; empty builds for the runner. Every push of this image must use the same platforms, because a verified build of the same deploy paths is reused instead of built again. Without push all platforms are built and the runner platform is loaded and scanned.'
+                type: string
+                default: ''
+            tags:
+                description: 'Extra tags in docker/metadata-action tags syntax, one per line, e.g. type=semver,pattern={{version}}; latest follows its flavor latest=auto. Applied next to the content tag, with the OCI labels of metadata-action; a reused verified build gets them too. Empty adds none.'
+                type: string
+                default: ''
+        secrets:
+            BUILD_SECRETS:
+                description: 'BuildKit build secrets, id=value lines, read with RUN --mount=type=secret,id=<id>; they never reach a layer or the run log. Builds from forks get none.'
+                required: false
         outputs:
             tag:
                 description: 'Tag of the build: the content hash of deploy-paths.'
@@ -37,7 +49,7 @@ jobs:
         env:
             IMAGE: ${{ inputs.image }}
             PUSH: ${{ inputs.push && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-            TRUSTED_CACHE: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+            TRUSTED_CACHE: ${{ github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/')) }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -73,24 +85,61 @@ jobs:
                   ignore_file=.dockerignore
                   [[ ! -f "$DOCKERFILE.dockerignore" ]] || ignore_file="$DOCKERFILE.dockerignore"
                   echo /.deploy-actions >> "$ignore_file"
+            - id: meta
+              if: inputs.tags != ''
+              uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+              with:
+                  images: ${{ inputs.image }}
+                  tags: ${{ inputs.tags }}
+            - name: Tag the reused build
+              if: steps.tree.outputs.found == 'true' && inputs.tags != '' && env.PUSH == 'true'
+              env:
+                  DIGEST: ${{ steps.tree.outputs.digest }}
+                  TAGS: ${{ steps.meta.outputs.tags }}
+              run: |
+                  args=()
+                  while IFS= read -r tag; do
+                      [[ -z "$tag" ]] || args+=(--tag "$tag")
+                  done <<<"$TAGS"
+                  docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
+            - if: steps.tree.outputs.found != 'true' && inputs.platforms != ''
+              uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
             - if: steps.tree.outputs.found != 'true'
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
               with:
                   cleanup: false
+            - name: Build every platform
+              if: steps.tree.outputs.found != 'true' && inputs.platforms != '' && env.PUSH != 'true'
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+              with:
+                  context: .
+                  file: ${{ inputs.file }}
+                  platforms: ${{ inputs.platforms }}
+                  build-args: |
+                      RELEASE_ID=${{ steps.tag.outputs.tag }}
+                      ${{ inputs.build-args }}
+                  secrets: ${{ secrets.BUILD_SECRETS }}
+                  cache-from: |
+                      type=registry,ref=${{ inputs.image }}:buildcache-main
+                      ${{ env.TRUSTED_CACHE != 'true' && format('type=registry,ref={0}:buildcache-pr', inputs.image) || '' }}
             - id: build
               if: steps.tree.outputs.found != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
               with:
                   context: .
                   file: ${{ inputs.file }}
+                  platforms: ${{ env.PUSH == 'true' && inputs.platforms || '' }}
                   load: ${{ env.PUSH != 'true' }}
                   push: ${{ env.PUSH == 'true' }}
                   tags: |
                       ${{ inputs.image }}:${{ steps.tag.outputs.tag }}
                       ${{ inputs.image }}:${{ steps.tree.outputs.tree-tag }}
+                      ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
                   build-args: |
                       RELEASE_ID=${{ steps.tag.outputs.tag }}
                       ${{ inputs.build-args }}
+                  secrets: ${{ secrets.BUILD_SECRETS }}
                   cache-from: |
                       type=registry,ref=${{ inputs.image }}:buildcache-main
                       ${{ env.TRUSTED_CACHE != 'true' && format('type=registry,ref={0}:buildcache-pr', inputs.image) || '' }}

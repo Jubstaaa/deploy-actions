@@ -68,6 +68,9 @@ on:
             CLOUDFLARE_PURGE_TOKEN:
                 description: 'Cloudflare token with Cache Purge on cloudflare-zone-id.'
                 required: false
+            BUILD_SECRETS:
+                description: 'BuildKit build secrets, id=value lines, for the image built on main; pass the same as to image.yml.'
+                required: false
         outputs:
             deployed:
                 description: 'true when this run released a new version, false when it was already deployed.'
@@ -135,6 +138,7 @@ jobs:
                   build-args: |
                       RELEASE_ID=${{ steps.tree.outputs.tag }}
                       ${{ inputs.build-args }}
+                  secrets: ${{ secrets.BUILD_SECRETS }}
                   cache-from: type=registry,ref=${{ inputs.image }}:buildcache-main
                   cache-to: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && format('type=registry,ref={0}:buildcache-main,mode=max', inputs.image) || '' }}
             - if: steps.tree.outputs.found != 'true'

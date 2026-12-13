@@ -47,13 +47,20 @@ on:
 jobs:
   gate:
     uses: Jubstaaa/deploy-actions/.github/workflows/quality-gate.yml@<sha> # vX
+  image:
+    needs: gate
+    if: ${{ github.event_name == 'pull_request' }}
+    uses: Jubstaaa/deploy-actions/.github/workflows/image.yml@<sha> # vX
+    with:
+      image: ghcr.io/me/myapp
   check:
     if: always()
-    needs: [gate]
+    needs: [gate, image]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@<sha>
         with:
+          allowed-skips: ${{ github.event_name != 'pull_request' && 'image' || '' }}
           jobs: ${{ toJSON(needs) }}
   deploy:
     needs: check
@@ -63,11 +70,13 @@ jobs:
       ci-result: ${{ needs.check.result }}
   release:
     needs: check
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.check.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: Jubstaaa/deploy-actions/release-please@<sha> # vX
 ```
+
+Every job after `check` puts a status function in its `if:`. Without one GitHub adds `success()`, and a skip anywhere earlier in the chain skips the job: on a push the pull-request-only `image` job is skipped, so a bare `if: github.event_name == 'push'` skips `release` although `check` passed. `!cancelled()` lifts that, and `needs.<job>.result == 'success'` keeps the job behind its direct dependency. The same holds for a job after `deploy`.
 
 Rollback is a separate `workflow_dispatch` workflow that calls the same deploy workflow with `version` (and `ci-result: skipped`), so it never waits for CI. A workflow on `push: tags` (`tauri-release`, `extension-release`) needs no CI job either: the `release` job above creates the tag only after `check` passed on that commit, and the tag ruleset keeps anyone else from pushing one.
 
@@ -249,7 +258,7 @@ Scans a built image with Trivy before it is pushed and reports fixable HIGH or C
 
 ### `image` (reusable workflow)
 
-The pull-request image job: builds the Dockerfile and, with `push: true`, pushes it under the content tag of its deploy paths and under `tree-<tree>`, scans the pushed digest with [`image-scan`](#image-scan) and attests it, so [`kamal-deploy`](#kamal-deploy-reusable-workflow) on main deploys this build (see [`image-tag`](#image-tag-and-kamal)). Content that already has a verified image is not built again, so a docs-only pull request builds nothing. The layer cache lives in the registry in two tags: a push to the default branch, and `kamal-deploy` on it, read and write `<image>:buildcache-main` only; pull requests read it and `<image>:buildcache-pr` and write `<image>:buildcache-pr`. A pull request, a Renovate branch included, therefore never puts layers into a build of main. Pull requests from forks build and scan without pushing. Keep the caller's job name `image` and list it in `check`.
+The pull-request image job: builds the Dockerfile and, with `push: true`, pushes it under the content tag of its deploy paths and under `tree-<tree>`, scans the pushed digest with [`image-scan`](#image-scan) and attests it, so [`kamal-deploy`](#kamal-deploy-reusable-workflow) on main deploys this build (see [`image-tag`](#image-tag-and-kamal)). Content that already has a verified image is not built again, so a docs-only pull request builds nothing. The layer cache lives in the registry in two tags: a push to the default branch or of a tag, and `kamal-deploy` on the default branch, read and write `<image>:buildcache-main` only; pull requests read it and `<image>:buildcache-pr` and write `<image>:buildcache-pr`. A pull request, a Renovate branch included, therefore never puts layers into a build of main. Pull requests from forks build and scan without pushing. Keep the caller's job name `image` and list it in `check`.
 
 ```yaml
 jobs:
@@ -274,6 +283,38 @@ jobs:
 | `build-args` | `''` | `KEY=value` lines. With `push` they must equal the `build-args` of `kamal-deploy`, because main deploys this build; use the passed `RELEASE_ID`, never the commit SHA. Never secrets. |
 | `deploy-paths` | `''` | Pathspecs of what the image is built from; empty uses `lib/deploy-paths`. Must match `kamal-deploy`. |
 | `push` | `false` | Push and attest. Needs `packages: write`, `id-token: write` and `attestations: write`; scan only needs `contents: read`. |
+| `platforms` | `''` | Comma-separated target platforms, for example `linux/amd64,linux/arm64`; empty builds for the runner. A verified build of the same deploy paths is reused, so every push of the image uses the same platforms. Without `push` every platform is built and the runner's one is loaded and scanned. |
+| `tags` | `''` | Extra tags in [`docker/metadata-action`](https://github.com/docker/metadata-action) `tags` syntax, added next to the content tag together with its OCI labels; `latest` follows its `latest=auto` flavor. A reused build is tagged too. |
+
+The optional secret `BUILD_SECRETS` holds BuildKit build secrets as `id=value` lines. A Dockerfile reads one with `RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN bun run build`; it never reaches a layer, the build arguments or the log. Pull requests from forks get no secrets, so the build must also pass without them.
+
+A public multi-arch release on a version tag, pushed with semver tags and `latest`:
+
+```yaml
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  image:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: Jubstaaa/deploy-actions/.github/workflows/image.yml@<sha> # vX
+    with:
+      image: ghcr.io/me/myapp
+      push: true
+      platforms: linux/amd64,linux/arm64
+      tags: |
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+        type=semver,pattern={{major}}
+    secrets:
+      BUILD_SECRETS: |
+        SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
+```
 
 The output `tag` is the content tag; pass it to `lighthouse` or `playwright-smoke` as `image` to check the build that ships. The workflow declares no permissions, so a scan-only caller grants `contents: read` and nothing more. An image that must be started and smoke-tested before it is pushed keeps its own job with `image-tag`, `image-scan` and `actions/attest-build-provenance`.
 
@@ -403,10 +444,11 @@ jobs:
 ```
 
 - The secrets live in the environment (`environment`, default `Production`). GitHub hands an environment secret to a called workflow only under its own name, so they are called `DO_HOST`, `DO_KNOWN_HOSTS`, `KAMAL_SSH_KEY` and, with `cloudflare-zone-id` and `cloudflare-purge-hosts`, `CLOUDFLARE_PURGE_TOKEN`.
+- `BUILD_SECRETS` hands BuildKit build secrets to the image built on `main`, as in [`image`](#image-reusable-workflow); pass the same lines to both.
 - The repository's `ci.yml` builds its image on pull requests; on `main` the `image` job builds when the pull request's image cannot be reused, for example after merging a branch that was behind.
 - A Dockerfile other than `Dockerfile` at the root is named with `file` (the build context stays the root), for example `file: remote/Dockerfile`. A `<file>.dockerignore` next to it is honoured, as BuildKit does.
 - The `image` job runs no app-specific test of the image it builds on `main`. A repository whose pull-request image job starts the container and smoke-tests it (`docker run`, then Hurl or a script) keeps that test in front of every deploy by running the same job on `main` too: `if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'`, pushing when the event is a push or a same-repository pull request. On `main` that job finds the pull request's image by its content tag and does nothing, or builds, tests, pushes and attests that tag itself; the `image` job then finds that image and only promotes it, and a failed test fails `ci` and so stops the deploy.
-- Checks after the deploy, such as warming a cache, are a job of the caller that `needs: deploy` and reads the `deployed` output.
+- Checks after the deploy, such as warming a cache, are a job of the caller that `needs: deploy`, runs `if: ${{ !cancelled() && needs.deploy.result == 'success' }}` and reads the `deployed` output.
 - An app that deploys several images with a migration step in between, or that rebuilds on every deploy, keeps its own workflow on the `image-tag`, `ssh` and `kamal` actions.
 
 ### `cloudflare-deploy` (reusable workflow)

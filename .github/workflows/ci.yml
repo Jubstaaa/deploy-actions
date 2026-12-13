@@ -406,6 +406,17 @@ jobs:
             image: image-fixture
             file: test/fixtures/image/Dockerfile
 
+    image-platforms:
+        uses: ./.github/workflows/image.yml
+        with:
+            image: image-platforms-fixture
+            file: test/fixtures/image-platforms/Dockerfile
+            platforms: linux/amd64,linux/arm64
+            tags: |
+                type=raw,value=fixture
+        secrets:
+            BUILD_SECRETS: probe=passed
+
     kamal-action:
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -499,7 +510,7 @@ jobs:
 
     check:
         if: always()
-        needs: [lint, test, chrome-web-store, quality-gate, image, npm-publish, kamal-action, doctor, cloudflare-deploy, ssh, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
+        needs: [lint, test, chrome-web-store, quality-gate, image, image-platforms, npm-publish, kamal-action, doctor, cloudflare-deploy, ssh, lighthouse, lighthouse-deployed, image-scan, playwright-smoke-local, playwright-smoke-local-https, playwright-smoke-header, playwright-smoke-csp, playwright-smoke-challenge, playwright-smoke-expectations, setup-alint, setup-hurl, setup-runtime]
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
@@ -509,7 +520,7 @@ jobs:
 
     release:
         needs: check
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.result == 'success' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
