@@ -20,13 +20,26 @@
         },
         {
             "customType": "regex",
-            "description": "Release binaries the gate downloads, marked with a renovate comment. Renovate bumps the version only: update the matching _SHA256 in the same pull request, or the checksum check fails.",
+            "description": "Tool versions marked with a renovate comment on the line above, where the tool checks the download itself (setup-trivy, npm).",
             "managerFilePatterns": [
-                "/^\\.github/workflows/quality-gate\\.yml$/"
+                "/^\\.github/workflows/quality-gate\\.yml$/",
+                "/^(image-scan|setup-alint)/action\\.yml$/"
             ],
             "matchStrings": [
-                "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+\\w+_VERSION: (?<currentValue>\\S+)"
+                "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+[\\w-]+: (?<currentValue>\\S+)"
             ]
+        },
+        {
+            "customType": "regex",
+            "description": "Tool images run with docker run, pinned by tag and digest; Renovate updates both.",
+            "managerFilePatterns": [
+                "/^\\.github/workflows/quality-gate\\.yml$/",
+                "/^(static-checks|kamal)/action\\.yml$/"
+            ],
+            "matchStrings": [
+                "(?:_IMAGE|default): (?<depName>[a-z0-9.-]+(?:/[a-z0-9._-]+)+):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+            ],
+            "datasourceTemplate": "docker"
         }
     ]
 }

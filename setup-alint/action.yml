@@ -1,17 +1,18 @@
 name: Set up alint
 description: >-
     Installs the pinned alint version from the author's prebuilt npm binary,
-    checked against a pinned SHA-256, and fetches the @jubstaa/config alint
-    ruleset. Version and checksum live here only, so a bump is one edit.
+    which npm checks against the registry's integrity hash, and fetches the
+    @jubstaa/config alint ruleset. Renovate bumps the version.
 inputs:
     version:
         description: alint version.
         required: false
+        # renovate: datasource=npm depName=@asamarts/alint-linux-x64
         default: 0.23.0
     sha256:
-        description: SHA-256 of the @asamarts/alint-linux-x64 npm tarball of that version.
+        description: Optional SHA-256 of the @asamarts/alint-linux-x64 npm tarball of that version, checked on top of npm's integrity check.
         required: false
-        default: 34be2200f93d339db64b3f81aa2c9cb9abc0ea53ec57e2cc7c88ba7d80324142
+        default: ''
     config-version:
         description: Version of @jubstaa/config the ruleset comes from.
         required: false
@@ -27,15 +28,16 @@ outputs:
 runs:
     using: composite
     steps:
-        - name: Install alint (the author's prebuilt npm binary, checked against a pinned SHA-256)
+        - name: Install alint (the author's prebuilt npm binary)
           shell: bash
           env:
               ALINT_VERSION: ${{ inputs.version }}
               ALINT_SHA256: ${{ inputs.sha256 }}
           run: |
-              curl -fsSL -o "$RUNNER_TEMP/alint.tgz" "https://registry.npmjs.org/@asamarts/alint-linux-x64/-/alint-linux-x64-${ALINT_VERSION}.tgz"
-              echo "${ALINT_SHA256}  $RUNNER_TEMP/alint.tgz" | sha256sum -c -
-              tar -xzf "$RUNNER_TEMP/alint.tgz" -C "$RUNNER_TEMP" package/bin/alint
+              mkdir -p "$RUNNER_TEMP/alint"
+              tarball=$(npm pack --silent --pack-destination "$RUNNER_TEMP/alint" "@asamarts/alint-linux-x64@$ALINT_VERSION")
+              [ -z "$ALINT_SHA256" ] || echo "${ALINT_SHA256}  $RUNNER_TEMP/alint/$tarball" | sha256sum -c -
+              tar -xzf "$RUNNER_TEMP/alint/$tarball" -C "$RUNNER_TEMP" package/bin/alint
               sudo install -m 0755 "$RUNNER_TEMP/package/bin/alint" /usr/local/bin/alint
         - id: ruleset
           if: inputs.install-only != 'true'

@@ -34,6 +34,43 @@ Each folder is a composite action and `.github/workflows/` holds the reusable wo
 
 Pin every action and workflow by commit SHA.
 
+### Deploy and release after CI
+
+A deploy or release of `main` is a job of the repository's own `ci.yml`, after `check`, so it runs once per push on the result CI already has: no second CI run through `workflow_call`, no polling for check runs and no `workflow_run` trigger (zizmor's `dangerous-triggers` audit reports it, and its run is not tied to the pushed commit's check). `kamal-deploy` and `cloudflare-deploy` take that result as `ci-result`; with `if: ${{ !cancelled() }}` a red `check` still reaches their alert job, which opens the issue:
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  gate:
+    uses: Jubstaaa/deploy-actions/.github/workflows/quality-gate.yml@<sha> # vX
+  check:
+    if: always()
+    needs: [gate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: re-actors/alls-green@<sha>
+        with:
+          jobs: ${{ toJSON(needs) }}
+  deploy:
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    uses: Jubstaaa/deploy-actions/.github/workflows/kamal-deploy.yml@<sha> # vX
+    with:
+      ci-result: ${{ needs.check.result }}
+  release:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Jubstaaa/deploy-actions/release-please@<sha> # vX
+```
+
+Rollback is a separate `workflow_dispatch` workflow that calls the same deploy workflow with `version` (and `ci-result: skipped`), so it never waits for CI. A workflow on `push: tags` (`tauri-release`, `extension-release`) needs no CI job either: the `release` job above creates the tag only after `check` passed on that commit, and the tag ruleset keeps anyone else from pushing one.
+
 ### `quality-gate` (reusable workflow)
 
 The pull-request gate. The caller names the job `gate` and adds a `check` job that the branch ruleset requires:
@@ -56,14 +93,25 @@ Each step runs the project's own `package.json` script, so tool versions and con
 
 - A step is turned off only when it has nothing to check, never because it fails.
 - The gate uses its own concurrency group: a called workflow sharing its caller's group waits on or cancels its own caller.
-- `audit` is the one vulnerability check that fails the gate: it reads the lockfile the project ships, and Renovate's security pull requests fix what it finds. Trivy fails on secrets and misconfiguration only and reports vulnerabilities without failing, because a new advisory would otherwise fail every pull request in every repository at once, twice. Its database is cached with `actions/cache`, keyed by day, outside the checkout.
+- `audit` is the one vulnerability check that fails the gate: it reads the lockfile the project ships, and Renovate's security pull requests fix what it finds. Trivy scans once into a JSON report, printed as a table with `trivy convert`; it fails on secrets and misconfiguration only and reports vulnerabilities without failing, because a new advisory would otherwise fail every pull request in every repository at once, twice. Its database is cached with `actions/cache`, keyed by day, outside the checkout.
 - `config-version` empty uses the `@jubstaa/config` the repository installed, so a new rule shows up in Renovate's bump pull request, never everywhere at once.
 - hadolint uses the repository's `.hadolint.yaml` when there is one, otherwise `hadolint.yaml` of `@jubstaa/config`. An image that serves HTTP sets `hadolint-preset: http`, which reads `hadolint-http.yaml` instead and fails a Dockerfile without a `HEALTHCHECK` (DL3057), so the shared ignore list needs no per-repository copy.
 - A repository without its own `@jubstaa/config` (and `doctor`) is checked against the version pinned in the gate and `setup-alint`, which Renovate bumps.
 
 ### `doctor` (reusable workflow)
 
-The repository checks of the gate (alint) and zizmor on the workflows, for a project without a `package.json` that has its own CI. `zizmor: false` turns zizmor off. It reports `doctor / doctor`. alint is the author's prebuilt binary at a pinned version and SHA-256, run with `--untrusted`; the ruleset is installed outside the repository because `npx` fails with `EOVERRIDE` in a repository that has `overrides`.
+The checks of the gate that need no `package.json`, for a project with its own CI or none at all. It reports `doctor / doctor`. alint and zizmor run by default (`alint: false`, `zizmor: false` turn them off); `actionlint` and `gitleaks` are opt-in. The tools come from the same `static-checks` action as the gate, so a repository without a `package.json` calls doctor instead of copying those steps:
+
+```yaml
+jobs:
+  doctor:
+    uses: Jubstaaa/deploy-actions/.github/workflows/doctor.yml@<sha> # vX
+    with:
+      actionlint: true
+      gitleaks: true
+```
+
+alint is the author's prebuilt npm binary at a pinned version, run with `--untrusted`; the ruleset is installed outside the repository because `npx` fails with `EOVERRIDE` in a repository that has `overrides`.
 
 ### `pr-title` (reusable workflow)
 
@@ -201,7 +249,7 @@ Scans a built image with Trivy before it is pushed and reports fixable HIGH or C
 
 ### `image` (reusable workflow)
 
-The pull-request image job: builds the Dockerfile and, with `push: true`, pushes it under the content tag of its deploy paths and under `tree-<tree>`, scans the pushed digest with [`image-scan`](#image-scan) and attests it, so [`kamal-deploy`](#kamal-deploy-reusable-workflow) on main deploys this build (see [`image-tag`](#image-tag-and-kamal)). Content that already has a verified image is not built again, so a docs-only pull request builds nothing. The layer cache lives in the registry at `<image>:buildcache`: pushing runs write it, every run reads it. Pull requests from forks build and scan without pushing. Keep the caller's job name `image` and list it in `check`.
+The pull-request image job: builds the Dockerfile and, with `push: true`, pushes it under the content tag of its deploy paths and under `tree-<tree>`, scans the pushed digest with [`image-scan`](#image-scan) and attests it, so [`kamal-deploy`](#kamal-deploy-reusable-workflow) on main deploys this build (see [`image-tag`](#image-tag-and-kamal)). Content that already has a verified image is not built again, so a docs-only pull request builds nothing. The layer cache lives in the registry in two tags: a push to the default branch, and `kamal-deploy` on it, read and write `<image>:buildcache-main` only; pull requests read it and `<image>:buildcache-pr` and write `<image>:buildcache-pr`. A pull request, a Renovate branch included, therefore never puts layers into a build of main. Pull requests from forks build and scan without pushing. Keep the caller's job name `image` and list it in `check`.
 
 ```yaml
 jobs:
@@ -290,36 +338,12 @@ alert:
 
 The whole Kamal deploy of one app on `main`, after the repository's CI passed for the same commit: image, deploy and alert. The `image` job looks the image up by its content tag with `image-tag` and promotes the verified pull-request image to the commit's SHA; when none exists, it builds it with `build-args`, scans it with `image-scan`, pushes it and attests it. The `deploy` job runs in the environment, checks the commit is on `main`, verifies the image again, sets up `ssh` and runs `kamal` (host lock, "Already deployed" check, SQLite snapshots, Cloudflare purge). The `alert` job runs `deploy-alert`, which also opens the issue when the repository's CI failed. Rollback is a manual run with `version`, which skips CI and the build.
 
+In `ci.yml`, next to `gate` and `check` (see [Deploy and release after CI](#deploy-and-release-after-ci)):
+
 ```yaml
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Rollback: full SHA of an earlier commit on main. Empty deploys HEAD.'
-        type: string
-        default: ''
-      restore-snapshot:
-        description: 'Rollback across a migration: also put back the database snapshot taken while version ran.'
-        type: boolean
-        default: false
-
-permissions:
-  contents: read
-
-jobs:
-  ci:
-    if: ${{ !inputs.version }}
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
   deploy:
-    needs: ci
-    if: ${{ !cancelled() }}
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     uses: Jubstaaa/deploy-actions/.github/workflows/kamal-deploy.yml@<sha> # vX
     permissions:
       contents: read
@@ -330,9 +354,47 @@ jobs:
     with:
       image: ghcr.io/me/myapp
       url: https://myapp.example.com
-      ci-result: ${{ needs.ci.result }}
+      ci-result: ${{ needs.check.result }}
+      sqlite-dbs: /opt/myapp/data/myapp.db
+    secrets:
+      DO_HOST: ${{ secrets.DO_HOST }}
+      DO_KNOWN_HOSTS: ${{ secrets.DO_KNOWN_HOSTS }}
+      KAMAL_SSH_KEY: ${{ secrets.KAMAL_SSH_KEY }}
+```
+
+Rollback, in `rollback.yml`:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Full SHA of an earlier commit on main.'
+        type: string
+        required: true
+      restore-snapshot:
+        description: 'Rollback across a migration: also put back the database snapshot taken while version ran.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: Jubstaaa/deploy-actions/.github/workflows/kamal-deploy.yml@<sha> # vX
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      issues: write
+    with:
+      image: ghcr.io/me/myapp
+      url: https://myapp.example.com
+      ci-result: skipped
       version: ${{ inputs.version }}
-      restore-snapshot: ${{ inputs.restore-snapshot || false }}
+      restore-snapshot: ${{ inputs.restore-snapshot }}
       sqlite-dbs: /opt/myapp/data/myapp.db
     secrets:
       DO_HOST: ${{ secrets.DO_HOST }}
@@ -341,7 +403,7 @@ jobs:
 ```
 
 - The secrets live in the environment (`environment`, default `Production`). GitHub hands an environment secret to a called workflow only under its own name, so they are called `DO_HOST`, `DO_KNOWN_HOSTS`, `KAMAL_SSH_KEY` and, with `cloudflare-zone-id` and `cloudflare-purge-hosts`, `CLOUDFLARE_PURGE_TOKEN`.
-- The repository's `ci.yml` has a `workflow_call` trigger and builds its image on pull requests; on `main` the `image` job builds when the pull request's image cannot be reused, for example after merging a branch that was behind. The `ci` job grants what `ci.yml`'s jobs request, because GitHub checks that before it runs anything.
+- The repository's `ci.yml` builds its image on pull requests; on `main` the `image` job builds when the pull request's image cannot be reused, for example after merging a branch that was behind.
 - A Dockerfile other than `Dockerfile` at the root is named with `file` (the build context stays the root), for example `file: remote/Dockerfile`. A `<file>.dockerignore` next to it is honoured, as BuildKit does.
 - The `image` job runs no app-specific test of the image it builds on `main`. A repository whose pull-request image job starts the container and smoke-tests it (`docker run`, then Hurl or a script) keeps that test in front of every deploy by running the same job on `main` too: `if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'`, pushing when the event is a push or a same-repository pull request. On `main` that job finds the pull request's image by its content tag and does nothing, or builds, tests, pushes and attests that tag itself; the `image` job then finds that image and only promotes it, and a failed test fails `ci` and so stops the deploy.
 - Checks after the deploy, such as warming a cache, are a job of the caller that `needs: deploy` and reads the `deployed` output.
@@ -351,27 +413,18 @@ jobs:
 
 Builds a site and deploys it to Cloudflare Workers on `main`, in an environment, only after the repository's CI passed for the same commit, then runs `deploy-alert`:
 
+A job of `ci.yml` after `check`:
+
 ```yaml
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
   deploy:
-    needs: ci
-    if: ${{ !cancelled() }}
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     uses: Jubstaaa/deploy-actions/.github/workflows/cloudflare-deploy.yml@<sha> # vX
     permissions:
       contents: read
       issues: write
     with:
-      ci-result: ${{ needs.ci.result }}
+      ci-result: ${{ needs.check.result }}
       url: https://mysite.example.com
       node-version-file: .node-version
       check-script: verify:export
@@ -384,7 +437,7 @@ jobs:
 
 ### `tauri-release` (reusable workflow)
 
-Builds a Tauri app on the tag release-please pushes and publishes the draft release it opened: `tauri-apps/tauri-action` builds the bundles with the updater key, uploads them and `latest.json` (`includeUpdaterJson`) to the draft, `after-build` runs the app's own check or extra upload, and the release is published with the app's name and, with `notes-file`, the install notes above the changes. `actions-rust-lang/setup-rust-toolchain` installs the Rust toolchain pinned in `rust-toolchain.toml` at the repository root (the build fails without one), Bun comes from `package.json` and Node from `.node-version`. Like the other release, publish and deploy workflows, it restores no cache, so a cache written by another workflow cannot reach what ships. Call it after the gate passed for the tag:
+Builds a Tauri app on the tag release-please pushes and publishes the draft release it opened: `tauri-apps/tauri-action` builds the bundles with the updater key, uploads them and `latest.json` (`includeUpdaterJson`) to the draft, `after-build` runs the app's own check or extra upload, and the release is published with the app's name and, with `notes-file`, the install notes above the changes. `actions-rust-lang/setup-rust-toolchain` installs the Rust toolchain pinned in `rust-toolchain.toml` at the repository root (the build fails without one), Bun comes from `package.json` and Node from `.node-version`. Like the other release, publish and deploy workflows, it restores no cache, so a cache written by another workflow cannot reach what ships. Call it on the tag; the tag exists only after `check` passed on its commit (see [Deploy and release after CI](#deploy-and-release-after-ci)):
 
 ```yaml
 on:
@@ -392,12 +445,7 @@ on:
     tags: ['v*']
 permissions: {}
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
   release:
-    needs: ci
     permissions:
       contents: write
     uses: Jubstaaa/deploy-actions/.github/workflows/tauri-release.yml@<sha>
@@ -419,11 +467,12 @@ jobs:
 Ships a browser extension from the tag release-please pushes: checks that the tag is the `package.json` version, builds, zips `output-directory` as `<name>-<tag>.zip`, attaches it to the release and, with `publish` (the default), uploads it to the Chrome Web Store with [`chrome-web-store`](chrome-web-store/README.md):
 
 ```yaml
+on:
+  push:
+    tags: ['v*']
+permissions: {}
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
   release:
-    needs: ci
     permissions:
       contents: write
       id-token: write
@@ -462,9 +511,9 @@ Starts an [EAS Build](https://docs.expo.dev/build/introduction/) of an Expo app 
       working-directory: apps/mobile
 ```
 
-### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`
+### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`, `static-checks`
 
-Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec` (`cache: false` turns the package manager cache off, as the release, publish and deploy workflows do); `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
+Building blocks of the workflows above: `setup-alint` installs the pinned alint binary with `npm pack`, which checks the registry's integrity hash, and fetches the ruleset; `static-checks` runs actionlint, zizmor and gitleaks for `quality-gate` and `doctor`; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec` (`cache: false` turns the package manager cache off, as the release, publish and deploy workflows do); `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
 
 ## Development
 

@@ -445,6 +445,10 @@ jobs:
 
     doctor:
         uses: ./.github/workflows/doctor.yml
+        with:
+            actionlint: true
+            zizmor: true
+            gitleaks: true
 
     cloudflare-deploy:
         permissions:
