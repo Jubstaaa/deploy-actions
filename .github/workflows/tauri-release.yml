@@ -68,8 +68,16 @@ jobs:
                   persist-credentials: false
             - uses: ./.deploy-actions/setup-runtime
               with:
+                  cache: false
                   working-directory: ${{ inputs.project-path }}
                   node-version-file: .node-version
+            - name: The repository pins its Rust toolchain
+              run: '[ -f rust-toolchain.toml ] || { echo "::error::rust-toolchain.toml is missing at the repository root"; exit 1; }'
+            - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+              with:
+                  cache: false
+                  build-warnings: ''
+                  override: false
             - name: Build environment
               env:
                   BUILD_ENV: ${{ inputs.env }}

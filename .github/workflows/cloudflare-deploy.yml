@@ -86,6 +86,7 @@ jobs:
             - id: runtime
               uses: ./.deploy-actions/setup-runtime
               with:
+                  cache: false
                   runtime: ${{ inputs.runtime }}
                   node-version-file: ${{ inputs.node-version-file }}
                   working-directory: ${{ inputs.working-directory }}

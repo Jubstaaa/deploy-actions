@@ -384,7 +384,7 @@ jobs:
 
 ### `tauri-release` (reusable workflow)
 
-Builds a Tauri app on the tag release-please pushes and publishes the draft release it opened: `tauri-apps/tauri-action` builds the bundles with the updater key, uploads them and `latest.json` (`includeUpdaterJson`) to the draft, `after-build` runs the app's own check or extra upload, and the release is published with the app's name and, with `notes-file`, the install notes above the changes. The Rust toolchain comes from the app's `rust-toolchain.toml` through rustup, Bun from `package.json` and Node from `.node-version`. Call it after the gate passed for the tag:
+Builds a Tauri app on the tag release-please pushes and publishes the draft release it opened: `tauri-apps/tauri-action` builds the bundles with the updater key, uploads them and `latest.json` (`includeUpdaterJson`) to the draft, `after-build` runs the app's own check or extra upload, and the release is published with the app's name and, with `notes-file`, the install notes above the changes. `actions-rust-lang/setup-rust-toolchain` installs the Rust toolchain pinned in `rust-toolchain.toml` at the repository root (the build fails without one), Bun comes from `package.json` and Node from `.node-version`. Like the other release, publish and deploy workflows, it restores no cache, so a cache written by another workflow cannot reach what ships. Call it after the gate passed for the tag:
 
 ```yaml
 on:
@@ -464,7 +464,7 @@ Starts an [EAS Build](https://docs.expo.dev/build/introduction/) of an Expo app 
 
 ### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`
 
-Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec`; `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
+Building blocks of the workflows above: `setup-alint` installs the pinned alint binary checked against its SHA-256 and fetches the ruleset; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec` (`cache: false` turns the package manager cache off, as the release, publish and deploy workflows do); `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
 
 ## Development
 
