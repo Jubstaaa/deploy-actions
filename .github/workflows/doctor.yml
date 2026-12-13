@@ -7,9 +7,16 @@ on:
                 description: 'Version of @jubstaa/config the alint ruleset comes from. Empty uses the version pinned in setup-alint.'
                 type: string
                 default: ''
+            zizmor:
+                description: 'Audit the repository workflows for security problems with zizmor, as the quality gate does. Medium severity and above fail.'
+                type: boolean
+                default: true
 
 permissions:
     contents: read
+
+env:
+    ZIZMOR_VERSION: v1.33.1
 
 jobs:
     doctor:
@@ -39,3 +46,12 @@ jobs:
               env:
                   RULESET: ${{ steps.pinned.outputs.config || steps.chosen.outputs.config }}
               run: alint check --untrusted -c "$RULESET"
+            - name: zizmor
+              if: inputs.zizmor
+              uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+              with:
+                  inputs: .github
+                  min-severity: medium
+                  online-audits: 'false'
+                  advanced-security: 'false'
+                  version: ${{ env.ZIZMOR_VERSION }}
