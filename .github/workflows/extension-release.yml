@@ -71,6 +71,7 @@ jobs:
             - id: runtime
               uses: ./.deploy-actions/setup-runtime
               with:
+                  cache: false
                   runtime: ${{ inputs.runtime }}
                   working-directory: ${{ inputs.working-directory }}
             - name: The tag matches the package version
