@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.4.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.3.0...v8.4.0) (2026-12-13)
+
+
+### Features
+
+* publish release-please component tags and expose every release-please output ([#233](https://github.com/Jubstaaa/deploy-actions/issues/233)) ([714aed6](https://github.com/Jubstaaa/deploy-actions/commit/714aed61708d82d240f4993c048f496b24c44693))
+
 ## [8.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.2.0...v8.3.0) (2026-12-13)
 
 
