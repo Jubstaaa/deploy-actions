@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.5.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.4.0...v8.5.0) (2026-12-13)
+
+
+### Features
+
+* **image:** platforms, metadata-action tags and BuildKit build secrets ([#236](https://github.com/Jubstaaa/deploy-actions/issues/236)) ([1c91ef1](https://github.com/Jubstaaa/deploy-actions/commit/1c91ef1f173305ad1d0a931a89048df0202c6386))
+
 ## [8.4.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.3.0...v8.4.0) (2026-12-13)
 
 
