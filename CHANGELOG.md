@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.3.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.2.0...v8.3.0) (2026-12-13)
+
+
+### Features
+
+* **tauri-release:** optional environment input for the release job ([#229](https://github.com/Jubstaaa/deploy-actions/issues/229)) ([c53d82a](https://github.com/Jubstaaa/deploy-actions/commit/c53d82a38e112d4633cfc2fb1fcac02440e58942))
+
 ## [8.2.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.1.0...v8.2.0) (2026-12-13)
 
 
