@@ -32,20 +32,32 @@ trusted() {
     fetch "$sha" && git diff --quiet "$sha" "$head" -- "${paths[@]}"
 }
 
-digest=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''
+tree_tag=tree-$tree
+if [[ -n "${TAG:-}" ]]; then
+    candidates=("$TAG")
+else
+    candidates=("$tree_tag" "$content")
+fi
 
-if [[ -n "$digest" ]]; then
+digest=''
+unverified=''
+verified_tag=$tag
+for candidate in "${candidates[@]}"; do
+    digest=$(docker buildx imagetools inspect "$IMAGE:$candidate" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''
+    [[ -n "$digest" ]] || continue
     sources=$(gh attestation verify "oci://$IMAGE@$digest" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners --cert-identity-regex "$signers" --format json \
         --jq '.[].verificationResult.signature.certificate.sourceRepositoryDigest' 2>/dev/null) || sources=''
     for sha in $sources; do
         [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
         if trusted "$sha"; then
             found=true
-            break
+            verified_tag=$candidate
+            break 2
         fi
     done
-    [[ "$found" == true ]] || echo "::warning::$IMAGE:$tag has no provenance attestation from this tree, or from an earlier commit with the same deploy paths"
-fi
+    unverified=$candidate
+done
+[[ "$found" == true || -z "$unverified" ]] || echo "::warning::$IMAGE:$unverified has no provenance attestation from this tree, or from an earlier commit with the same deploy paths"
 
 if [[ "$found" == true && -n "${PROMOTE_TO:-}" ]]; then
     skopeo copy --quiet --all --preserve-digests "docker://$IMAGE@$digest" "docker://$IMAGE:$PROMOTE_TO"
@@ -53,7 +65,8 @@ fi
 
 {
     echo "tag=$tag"
+    echo "tree-tag=$tree_tag"
     echo "found=$found"
     echo "digest=$([[ "$found" == true ]] && echo "$digest")"
 } >>"$GITHUB_OUTPUT"
-echo "$IMAGE:$tag verified: $found"
+echo "$IMAGE:$verified_tag verified: $found"

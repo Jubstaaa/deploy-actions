@@ -130,6 +130,7 @@ jobs:
                   push: true
                   tags: |
                       ${{ inputs.image }}:${{ steps.tree.outputs.tag }}
+                      ${{ inputs.image }}:${{ steps.tree.outputs.tree-tag }}
                       ${{ inputs.image }}:${{ github.sha }}
                   build-args: |
                       RELEASE_ID=${{ steps.tree.outputs.tag }}

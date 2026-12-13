@@ -84,7 +84,9 @@ jobs:
                   file: ${{ inputs.file }}
                   load: ${{ env.PUSH != 'true' }}
                   push: ${{ env.PUSH == 'true' }}
-                  tags: ${{ inputs.image }}:${{ steps.tag.outputs.tag }}
+                  tags: |
+                      ${{ inputs.image }}:${{ steps.tag.outputs.tag }}
+                      ${{ inputs.image }}:${{ steps.tree.outputs.tree-tag }}
                   build-args: |
                       RELEASE_ID=${{ steps.tag.outputs.tag }}
                       ${{ inputs.build-args }}

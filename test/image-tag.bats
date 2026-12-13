@@ -141,3 +141,31 @@ commit() {
     FAKE_IMAGE_DIGEST=$digest FAKE_ATTESTED_SHAS=$pr_head FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$(printf 'c%.0s' {1..40}) TAG=$sha run "$script"
     grep -qx "found=false" "$GITHUB_OUTPUT"
 }
+
+@test "the tree tag is looked up before the content tag, so a pull request that re-pushed the content tag does not hide the squashed pull request's image" {
+    other=sha256:$(printf 'c%.0s' {1..64})
+    other_pr=$(printf 'd%.0s' {1..40})
+    FAKE_IMAGE_DIGESTS="$content=$other tree-$tree=$digest" FAKE_ATTESTATIONS="$other=$other_pr $digest=$pr_head" FAKE_TREE_OF_SHA=$pr_head FAKE_TREE=$tree PROMOTE_TO=main-sha run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx "tag=$content" "$GITHUB_OUTPUT"
+    grep -qx "tree-tag=tree-$tree" "$GITHUB_OUTPUT"
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    grep -qx "digest=$digest" "$GITHUB_OUTPUT"
+    grep -qx "skopeo copy --quiet --all --preserve-digests docker://$IMAGE@$digest docker://$IMAGE:main-sha" "$FAKE_LOG"
+    [[ "$output" == *"$IMAGE:tree-$tree verified: true"* ]]
+}
+
+@test "without a tree tag the content tag is still checked, for a docs-only commit after the build" {
+    built=$(git rev-parse HEAD)
+    commit README.md >/dev/null
+    FAKE_IMAGE_DIGESTS="$content=$digest" FAKE_ATTESTED_SHAS=$built FAKE_COMPARE_STATUS=ahead run "$script"
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    grep -qx "docker buildx imagetools inspect $IMAGE:tree-$(git rev-parse 'HEAD^{tree}') --format {{json .Manifest}}" "$FAKE_LOG"
+    grep -qx "docker buildx imagetools inspect $IMAGE:$content --format {{json .Manifest}}" "$FAKE_LOG"
+}
+
+@test "a given tag is the only tag looked up" {
+    sha=$(git rev-parse HEAD)
+    TAG=$sha run "$script"
+    [ "$(grep -c 'imagetools inspect' "$FAKE_LOG")" -eq 1 ]
+}
