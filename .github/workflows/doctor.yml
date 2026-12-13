@@ -55,10 +55,13 @@ jobs:
                   actionlint: ${{ inputs.actionlint }}
                   zizmor: ${{ inputs.zizmor }}
                   gitleaks: ${{ inputs.gitleaks }}
-            - name: Remove the deploy-actions checkout before the repository checks
-              run: rm -rf .deploy-actions
+            - name: Move the deploy-actions checkout out of the repository before the repository checks
+              run: mv .deploy-actions "$RUNNER_TEMP/deploy-actions"
             - name: Repository checks
               if: inputs.alint
               env:
                   RULESET: ${{ steps.pinned.outputs.config || steps.chosen.outputs.config }}
               run: alint check --untrusted -c "$RULESET"
+            - name: Put the deploy-actions checkout back for the post steps of static-checks
+              if: always()
+              run: '[ ! -d "$RUNNER_TEMP/deploy-actions" ] || mv "$RUNNER_TEMP/deploy-actions" .deploy-actions'
