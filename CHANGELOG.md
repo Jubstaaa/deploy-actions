@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.0.2](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.1...v8.0.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* restore no cache in release, publish and deploy workflows and install the pinned Rust toolchain in tauri-release ([#216](https://github.com/Jubstaaa/deploy-actions/issues/216)) ([1198103](https://github.com/Jubstaaa/deploy-actions/commit/1198103391f881f1f2196faf6efbe687de2601a5))
+
 ## [8.0.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.0...v8.0.1) (2026-12-12)
 
 
