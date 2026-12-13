@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.1.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.3...v8.1.0) (2026-12-13)
+
+
+### Features
+
+* **doctor:** run zizmor on the workflows ([#224](https://github.com/Jubstaaa/deploy-actions/issues/224)) ([84ebac7](https://github.com/Jubstaaa/deploy-actions/commit/84ebac7929d06ea46b20c5cc86da84a59d1ee262))
+
 ## [8.0.3](https://github.com/Jubstaaa/deploy-actions/compare/v8.0.2...v8.0.3) (2026-12-13)
 
 
