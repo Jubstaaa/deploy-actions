@@ -26,7 +26,7 @@ runs:
               exit-code: '0'
               output: ${{ runner.temp }}/image-scan.txt
               # renovate: datasource=github-releases depName=aquasecurity/trivy
-              version: v0.76.2
+              version: v0.77.0
               cache-dir: ${{ runner.temp }}/trivy
               cache: 'true'
         - name: Report
