@@ -63,7 +63,7 @@ Each step runs the project's own `package.json` script, so tool versions and con
 
 ### `doctor` (reusable workflow)
 
-Only the repository checks of the gate (alint), for a project with its own CI. It reports `doctor / doctor`. alint is the author's prebuilt binary at a pinned version and SHA-256, run with `--untrusted`; the ruleset is installed outside the repository because `npx` fails with `EOVERRIDE` in a repository that has `overrides`.
+The repository checks of the gate (alint) and zizmor on the workflows, for a project without a `package.json` that has its own CI. `zizmor: false` turns zizmor off. It reports `doctor / doctor`. alint is the author's prebuilt binary at a pinned version and SHA-256, run with `--untrusted`; the ruleset is installed outside the repository because `npx` fails with `EOVERRIDE` in a repository that has `overrides`.
 
 ### `pr-title` (reusable workflow)
 
