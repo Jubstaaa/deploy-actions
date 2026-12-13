@@ -451,6 +451,7 @@ jobs:
     uses: Jubstaaa/deploy-actions/.github/workflows/tauri-release.yml@<sha>
     with:
       app-name: IconState
+      environment: release
       runs-on: macos-26
       args: --bundles app,dmg
       notes-file: .github/release-notes.md
@@ -461,6 +462,8 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 ```
+
+`environment` runs the release job in a GitHub environment, such as `release` restricted to `v*` tags, so only a release tag reads the signing key kept there. The caller still passes the secrets by name: GitHub hands an environment secret to a called workflow only when the caller names it, and resolves it to the environment's value in the job that sets `environment`. Empty runs the job without one.
 
 ### `extension-release` (reusable workflow)
 
