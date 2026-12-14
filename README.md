@@ -475,7 +475,7 @@ A job of `ci.yml` after `check`:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 ```
 
-`env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`, and `extra-config` deploys a second Worker after the site. `dry-run: true` builds and bundles with `wrangler deploy --dry-run` without secrets, environment or upload, which this repository's CI runs against a fixture Worker. Roll back with `cloudflare-rollback`.
+`env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`; they are recorded in the run log, so secrets go in the optional `BUILD_SECRETS` secret instead (`KEY=value` lines, as for `image`), which only the build script receives, each value masked, for example `SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}` for a source map upload. `extra-config` `extra-config` deploys a second Worker after the site. `dry-run: true` builds and bundles with `wrangler deploy --dry-run` without secrets, environment or upload, which this repository's CI runs against a fixture Worker. Roll back with `cloudflare-rollback`.
 
 ### `tauri-release` (reusable workflow)
 
@@ -558,7 +558,7 @@ Starts an [EAS Build](https://docs.expo.dev/build/introduction/) of an Expo app 
 
 ### `setup-alint`, `setup-hurl`, `setup-runtime`, `run-script`, `static-checks`
 
-Building blocks of the workflows above: `setup-alint` installs the pinned alint binary with `npm pack`, which checks the registry's integrity hash, and fetches the ruleset; `static-checks` runs actionlint, zizmor and gitleaks for `quality-gate` and `doctor`; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec` (`cache: false` turns the package manager cache off, as the release, publish and deploy workflows do); `run-script` runs one `package.json` script with extra `KEY=value` environment (placeholders and flags only, never secrets).
+Building blocks of the workflows above: `setup-alint` installs the pinned alint binary with `npm pack`, which checks the registry's integrity hash, and fetches the ruleset; `static-checks` runs actionlint, zizmor and gitleaks for `quality-gate` and `doctor`; `setup-hurl` installs [Hurl](https://hurl.dev) from the runner's Ubuntu archive, for HTTP smoke tests of an image started in the same job (status, body and header assertions in a `.hurl` file); `setup-runtime` sets up `bun` or `node`, installs from the lockfile and outputs `run` and `exec` (`cache: false` turns the package manager cache off, as the release, publish and deploy workflows do); `run-script` runs one `package.json` script with extra `KEY=value` environment: `env` for placeholders and flags, which the log records, `secret-env` for values from secrets, which it masks.
 
 ## Development
 

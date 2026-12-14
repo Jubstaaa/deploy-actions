@@ -18,6 +18,12 @@ inputs:
             recorded in the run log, so these are placeholders and flags, never secrets.
         required: false
         default: ''
+    secret-env:
+        description: >-
+            Extra environment from secrets, as KEY=value lines, exported like env. Each
+            value is masked in the run log.
+        required: false
+        default: ''
 runs:
     using: composite
     steps:
@@ -25,6 +31,7 @@ runs:
           working-directory: ${{ inputs.working-directory }}
           env:
               EXTRA_ENV: ${{ inputs.env }}
+              SECRET_ENV: ${{ inputs.secret-env }}
               RUN: ${{ inputs.run }}
               SCRIPT: ${{ inputs.script }}
           run: |
@@ -38,4 +45,14 @@ runs:
                       *) echo "::error::env must be KEY=value lines, got '$line'"; exit 1 ;;
                   esac
               done <<< "$EXTRA_ENV"
+              while IFS= read -r line; do
+                  [ -n "$line" ] || continue
+                  case "$line" in
+                      [A-Za-z_]*=*)
+                          [ -z "${line#*=}" ] || echo "::add-mask::${line#*=}"
+                          export "${line?}"
+                          ;;
+                      *) echo "::error::secret-env must be KEY=value lines"; exit 1 ;;
+                  esac
+              done <<< "$SECRET_ENV"
               $RUN "$SCRIPT"
