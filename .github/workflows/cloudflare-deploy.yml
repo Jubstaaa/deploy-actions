@@ -58,6 +58,9 @@ on:
             CLOUDFLARE_ACCOUNT_ID:
                 description: 'Cloudflare account the Workers belong to; not needed with dry-run.'
                 required: false
+            BUILD_SECRETS:
+                description: 'Build-time secrets, KEY=value lines, exported to the build script only and masked in the run log, e.g. SENTRY_AUTH_TOKEN for a source map upload.'
+                required: false
 
 permissions:
     contents: read
@@ -96,6 +99,7 @@ jobs:
                   script: ${{ inputs.build-script }}
                   working-directory: ${{ inputs.working-directory }}
                   env: ${{ inputs.env }}
+                  secret-env: ${{ secrets.BUILD_SECRETS }}
             - if: inputs.check-script != ''
               uses: ./.deploy-actions/run-script
               with:
