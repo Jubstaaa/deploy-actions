@@ -62,6 +62,14 @@ jobs:
             run:
                 shell: bash
         steps:
+            - name: The updater signing key is set
+              env:
+                  SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  ENVIRONMENT: ${{ inputs.environment }}
+              run: |
+                  [ -n "$SIGNING_KEY" ] && exit 0
+                  echo "::error::TAURI_SIGNING_PRIVATE_KEY is empty. Store it in the GitHub environment '${ENVIRONMENT:-<none set>}' of this repository and pass it by name under secrets: in the calling job; set the environment input to that environment."
+                  exit 1
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
