@@ -2,6 +2,18 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.6.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.5.0...v8.6.0) (2026-12-14)
+
+
+### Features
+
+* **cloudflare-deploy:** pass build secrets to the build script ([#238](https://github.com/Jubstaaa/deploy-actions/issues/238)) ([a0cd32f](https://github.com/Jubstaaa/deploy-actions/commit/a0cd32f6cae8a70f308a61e5292fdc2990e25f15))
+
+
+### Bug Fixes
+
+* **tauri-release:** fail before the build when the signing key is empty ([#239](https://github.com/Jubstaaa/deploy-actions/issues/239)) ([18cbf58](https://github.com/Jubstaaa/deploy-actions/commit/18cbf5897e80b84eaa6259fcf7621128f52e5ded))
+
 ## [8.5.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.4.0...v8.5.0) (2026-12-13)
 
 
