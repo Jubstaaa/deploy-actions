@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type ConsoleMessage, type Page, type Request } from '@playwright/test';
+import pLimit from 'p-limit';
 
 const lines = (name: string, fallback: string[] = []) => {
     const values = (process.env[name] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
@@ -22,6 +23,7 @@ const expectedStatuses = lines('SMOKE_EXPECTED_STATUSES').map((line) => {
 });
 const ignoredErrors = lines('SMOKE_IGNORED_ERRORS');
 const linkLimit = Number(process.env.SMOKE_LINK_LIMIT ?? '50');
+const linkConcurrency = 4;
 const failedLoadStatus = /^Failed to load resource: the server responded with a status of (\d+)/;
 const baseOrigins = new Set(baseUrls.map((baseUrl) => new URL(baseUrl).origin));
 
@@ -54,7 +56,8 @@ const brokenLinks = async (request: APIRequestContext, links: string[]) => {
         if (answer.status() === 405 || answer.status() === 501) answer = await request.get(link, options);
         return answer.status() >= 400 ? `${answer.status()} ${link}` : '';
     };
-    return (await Promise.all(links.map(check))).filter(Boolean);
+    const limit = pLimit(linkConcurrency);
+    return (await Promise.all(links.map((link) => limit(() => check(link))))).filter(Boolean);
 };
 
 const redirectChain = (request: Request) => {
