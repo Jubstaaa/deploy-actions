@@ -7,7 +7,8 @@
     },
     "dependencies": {
         "@axe-core/playwright": "^4.14.1",
-        "@playwright/test": "^1.65.2"
+        "@playwright/test": "^1.65.2",
+        "p-limit": "^7.3.3"
     },
     "packageManager": "bun@1.4.5"
 }
