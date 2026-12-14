@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.6.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.6.0...v8.6.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **playwright-smoke:** check a page's links four at a time ([#242](https://github.com/Jubstaaa/deploy-actions/issues/242)) ([6706450](https://github.com/Jubstaaa/deploy-actions/commit/6706450c1ec59d5fb0e8bab481da9a3fa9c006e9))
+
 ## [8.6.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.5.0...v8.6.0) (2026-12-14)
 
 
