@@ -505,7 +505,7 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 ```
 
-`environment` runs the release job in a GitHub environment, such as `release` restricted to `v*` tags, so only a release tag reads the signing key kept there. The caller still passes the secrets by name: GitHub hands an environment secret to a called workflow only when the caller names it, and resolves it to the environment's value in the job that sets `environment`. Empty runs the job without one.
+`environment` runs the release job in a GitHub environment, such as `release` restricted to `v*` tags, so only a release tag reads the signing key kept there. The caller still passes the secrets by name: GitHub hands an environment secret to a called workflow only when the caller names it, and resolves it to the environment's value in the job that sets `environment`, so the key needs no repository-level copy. Empty runs the job without one. The job fails before the build when `TAURI_SIGNING_PRIVATE_KEY` is empty, for example when the caller sets no `environment` and the key exists only in one, so a release never ships unsigned updater artifacts.
 
 ### `extension-release` (reusable workflow)
 
