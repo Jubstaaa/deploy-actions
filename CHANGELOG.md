@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.7.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.7.0...v8.7.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ghcr-cleanup:** never delete a tagged image listed in an untagged index ([#247](https://github.com/Jubstaaa/deploy-actions/issues/247)) ([f4d19f8](https://github.com/Jubstaaa/deploy-actions/commit/f4d19f802d654133d10832e17480d14c19f31fd4))
+
 ## [8.7.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.6.1...v8.7.0) (2026-12-15)
 
 
