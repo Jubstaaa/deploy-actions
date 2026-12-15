@@ -174,7 +174,7 @@ Runs a script on a host while holding the host-wide deploy lock, `flock` on `/ru
 - uses: Jubstaaa/deploy-actions/host-lock@<sha>
   with:
     run: |
-      cd /opt/stacks/glitchtip
+      cd /opt/alloy
       docker compose up -d --remove-orphans
 ```
 
@@ -475,7 +475,7 @@ A job of `ci.yml` after `check`:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 ```
 
-`env` passes build-time `KEY=value` lines such as `${{ vars.VITE_GLITCHTIP_DSN }}`; they are recorded in the run log, so secrets go in the optional `BUILD_SECRETS` secret instead (`KEY=value` lines, as for `image`), which only the build script receives, each value masked, for example `SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}` for a source map upload. `extra-config` `extra-config` deploys a second Worker after the site. `dry-run: true` builds and bundles with `wrangler deploy --dry-run` without secrets, environment or upload, which this repository's CI runs against a fixture Worker. Roll back with `cloudflare-rollback`.
+`env` passes build-time `KEY=value` lines such as `VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}`; they are recorded in the run log, so secrets go in the optional `BUILD_SECRETS` secret instead (`KEY=value` lines, as for `image`), which only the build script receives, each value masked, for example `SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}` for a source map upload. `extra-config` `extra-config` deploys a second Worker after the site. `dry-run: true` builds and bundles with `wrangler deploy --dry-run` without secrets, environment or upload, which this repository's CI runs against a fixture Worker. Roll back with `cloudflare-rollback`.
 
 ### `tauri-release` (reusable workflow)
 
@@ -499,7 +499,7 @@ jobs:
       notes-file: .github/release-notes.md
       after-build: ./scripts/verify-bundle.sh
       env: |
-        GLITCHTIP_DSN=${{ vars.GLITCHTIP_DSN }}
+        SENTRY_DSN=${{ vars.SENTRY_DSN }}
     secrets:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
