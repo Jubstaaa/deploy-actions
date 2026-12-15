@@ -318,6 +318,23 @@ jobs:
 
 The output `tag` is the content tag; pass it to `lighthouse` or `playwright-smoke` as `image` to check the build that ships. The workflow declares no permissions, so a scan-only caller grants `contents: read` and nothing more. An image that must be started and smoke-tested before it is pushed keeps its own job with `image-tag`, `image-scan` and `actions/attest-build-provenance`.
 
+### `ghcr-cleanup` (reusable workflow)
+
+Deletes old untagged versions of the repository's GHCR container package with [`dataaxiom/ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action). Every build, every rewritten `buildcache-*` tag and every reused build that `image` tags again leaves an untagged version behind. Tagged images stay, with their platform images, build provenance attestations and signatures; the newest `keep-n-untagged` (10) untagged images stay too, so a build still being pushed is never removed; `validate` checks afterwards that every multi-arch image still has its platforms. `package` defaults to the repository name, `dry-run: true` only reports. The output `deleted-count` counts the versions removed. The package must give the calling repository the Admin role under Manage Actions access, which a package first pushed by that repository's workflow has.
+
+```yaml
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  cleanup:
+    permissions:
+      packages: write
+    uses: Jubstaaa/deploy-actions/.github/workflows/ghcr-cleanup.yml@<sha>
+```
+
 ### `npm-publish` (reusable workflow)
 
 Publishes a package with npm trusted publishing and provenance, in two jobs: `pack` checks out the tag, refuses a tag that is not on main or whose version differs from `package.json` (and from every `version-files` manifest), installs, runs `scripts` and packs; `publish`, the only job with `id-token: write`, runs no project code. It asserts the tarball's version, skips a version already on npm, so a re-run is safe, and runs `npm publish <tarball> --provenance` with npm 11.5.1 or newer from `.node-version`. npm checks the trusted publisher against the calling workflow's file name and environment, so keep the caller's file and `environment` as the npm settings name them, and grant `id-token: write` on the calling job too.

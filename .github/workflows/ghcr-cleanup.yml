@@ -1,0 +1,40 @@
+name: GHCR cleanup
+
+on:
+    workflow_call:
+        inputs:
+            package:
+                description: 'Container package name under the repository owner; empty uses the repository name.'
+                type: string
+                default: ''
+            keep-n-untagged:
+                description: 'Untagged images to keep, newest first, so a build still being pushed or tagged is never removed. Tagged images, their platform images, attestations and signatures are always kept.'
+                type: number
+                default: 10
+            dry-run:
+                description: 'Report what would be deleted without deleting it.'
+                type: boolean
+                default: false
+        outputs:
+            deleted-count:
+                description: 'Package versions deleted, platform images and referrers included; in a dry run, the number that would be.'
+                value: ${{ jobs.cleanup.outputs.deleted-count }}
+
+permissions: {}
+
+jobs:
+    cleanup:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            packages: write
+        outputs:
+            deleted-count: ${{ steps.cleanup.outputs.deleted-count }}
+        steps:
+            - id: cleanup
+              uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+              with:
+                  package: ${{ inputs.package }}
+                  keep-n-untagged: ${{ inputs.keep-n-untagged }}
+                  dry-run: ${{ inputs.dry-run }}
+                  validate: true
