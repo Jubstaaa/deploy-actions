@@ -7,18 +7,14 @@ on:
                 description: 'Container package name under the repository owner; empty uses the repository name.'
                 type: string
                 default: ''
-            keep-n-untagged:
-                description: 'Untagged images to keep, newest first, so a build still being pushed or tagged is never removed. Tagged images, their platform images, attestations and signatures are always kept.'
-                type: number
-                default: 10
+            cut-off:
+                description: 'Delete only untagged versions last updated longer ago than this, e.g. 1w or 30d, so a build still being pushed is never removed. A version that has a tag is never a candidate, and the platform images and attestations listed in a tagged index are kept.'
+                type: string
+                default: 1w
             dry-run:
-                description: 'Report what would be deleted without deleting it.'
+                description: 'Log what would be deleted without deleting it.'
                 type: boolean
                 default: false
-        outputs:
-            deleted-count:
-                description: 'Package versions deleted, platform images and referrers included; in a dry run, the number that would be.'
-                value: ${{ jobs.cleanup.outputs.deleted-count }}
 
 permissions: {}
 
@@ -28,13 +24,16 @@ jobs:
         timeout-minutes: 15
         permissions:
             packages: write
-        outputs:
-            deleted-count: ${{ steps.cleanup.outputs.deleted-count }}
         steps:
-            - id: cleanup
-              uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+            - id: package
+              env:
+                  PACKAGE: ${{ inputs.package }}
+              run: echo "name=${PACKAGE:-${GITHUB_REPOSITORY#*/}}" >> "$GITHUB_OUTPUT"
+            - uses: snok/container-retention-policy@d3bdcf5ce9b05f685154e4a16c39233b245e3d53 # v3.1.0
               with:
-                  package: ${{ inputs.package }}
-                  keep-n-untagged: ${{ inputs.keep-n-untagged }}
+                  account: user
+                  token: ${{ github.token }}
+                  image-names: ${{ steps.package.outputs.name }}
+                  tag-selection: untagged
+                  cut-off: ${{ inputs.cut-off }}
                   dry-run: ${{ inputs.dry-run }}
-                  validate: true
