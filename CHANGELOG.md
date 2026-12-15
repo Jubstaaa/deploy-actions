@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.7.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.6.1...v8.7.0) (2026-12-15)
+
+
+### Features
+
+* add ghcr-cleanup reusable workflow for old untagged images ([#245](https://github.com/Jubstaaa/deploy-actions/issues/245)) ([c69eab9](https://github.com/Jubstaaa/deploy-actions/commit/c69eab9f1ba22088456c0e6e1bd95e37bf9fcec5))
+
 ## [8.6.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.6.0...v8.6.1) (2026-12-14)
 
 
