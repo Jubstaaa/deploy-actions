@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.10.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.9.0...v8.10.0) (2026-12-16)
+
+
+### Features
+
+* read public build values from a folder of one Infisical project ([#255](https://github.com/Jubstaaa/deploy-actions/issues/255)) ([82e4cff](https://github.com/Jubstaaa/deploy-actions/commit/82e4cff85b0f9f7c0bfcdb1663cbdf5a7d13b88a))
+
 ## [8.9.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.8.1...v8.9.0) (2026-12-16)
 
 
