@@ -281,12 +281,24 @@ jobs:
 | `image` | required | Image name without tag; without `push`, only the local name of the scanned build. |
 | `file` | `Dockerfile` | Dockerfile relative to the root, which is the build context. |
 | `build-args` | `''` | `KEY=value` lines. With `push` they must equal the `build-args` of `kamal-deploy`, because main deploys this build; use the passed `RELEASE_ID`, never the commit SHA. Never secrets. |
+| `infisical-identity-id`, `infisical-project-slug` | `''` | Read public build-time values from Infisical, see below. Must match `kamal-deploy`. |
 | `deploy-paths` | `''` | Pathspecs of what the image is built from; empty uses `lib/deploy-paths`. Must match `kamal-deploy`. |
 | `push` | `false` | Push and attest. Needs `packages: write`, `id-token: write` and `attestations: write`; scan only needs `contents: read`. |
 | `platforms` | `''` | Comma-separated target platforms, for example `linux/amd64,linux/arm64`; empty builds for the runner. A verified build of the same deploy paths is reused, so every push of the image uses the same platforms. Without `push` every platform is built and the runner's one is loaded and scanned. |
 | `tags` | `''` | Extra tags in [`docker/metadata-action`](https://github.com/docker/metadata-action) `tags` syntax, added next to the content tag together with its OCI labels; `latest` follows its `latest=auto` flavor. A reused build is tagged too. |
 
 The optional secret `BUILD_SECRETS` holds BuildKit build secrets as `id=value` lines. A Dockerfile reads one with `RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN bun run build`; it never reaches a layer, the build arguments or the log. Pull requests from forks get no secrets, so the build must also pass without them.
+
+Public build-time values, such as `NEXT_PUBLIC_*` IDs, can come from Infisical instead of the workflow. `infisical-identity-id` names a machine identity with OIDC auth and `infisical-project-slug` the project (EU cloud) whose `prod` values at `/` it reads; [`Infisical/secrets-action`](https://github.com/Infisical/secrets-action) puts them in the environment of the build, and a `build-args` line that is only a name takes its value from there:
+
+```yaml
+      infisical-identity-id: 00000000-0000-0000-0000-000000000000
+      infisical-project-slug: myapp-build
+      build-args: |
+        NEXT_PUBLIC_GA_ID
+```
+
+Build arguments stay in the image history, so the project holds no secrets. Bind the identity to the subjects `repo:me/myapp:pull_request` and `repo:me/myapp:ref:refs/heads/main`. `image` reads the values only with `push: true`, and never for a pull request from a fork. A changed value reaches the site with the next build, because the content tag does not include it.
 
 A public multi-arch release on a version tag, pushed with semver tags and `latest`:
 
@@ -462,6 +474,7 @@ jobs:
 
 - The secrets live in the environment (`environment`, default `Production`). GitHub hands an environment secret to a called workflow only under its own name, so they are called `DO_HOST`, `DO_KNOWN_HOSTS`, `KAMAL_SSH_KEY` and, with `cloudflare-zone-id` and `cloudflare-purge-hosts`, `CLOUDFLARE_PURGE_TOKEN`.
 - `BUILD_SECRETS` hands BuildKit build secrets to the image built on `main`, as in [`image`](#image-reusable-workflow); pass the same lines to both.
+- `infisical-identity-id` and `infisical-project-slug` read public build-time values from Infisical for that build, as in [`image`](#image-reusable-workflow).
 - The repository's `ci.yml` builds its image on pull requests; on `main` the `image` job builds when the pull request's image cannot be reused, for example after merging a branch that was behind.
 - A Dockerfile other than `Dockerfile` at the root is named with `file` (the build context stays the root), for example `file: remote/Dockerfile`. A `<file>.dockerignore` next to it is honoured, as BuildKit does.
 - The `image` job runs no app-specific test of the image it builds on `main`. A repository whose pull-request image job starts the container and smoke-tests it (`docker run`, then Hurl or a script) keeps that test in front of every deploy by running the same job on `main` too: `if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'`, pushing when the event is a push or a same-repository pull request. On `main` that job finds the pull request's image by its content tag and does nothing, or builds, tests, pushes and attests that tag itself; the `image` job then finds that image and only promotes it, and a failed test fails `ci` and so stops the deploy.
