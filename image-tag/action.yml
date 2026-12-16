@@ -9,7 +9,8 @@ description: >-
     and tested, and a docs-only change reuses the image of the commit before it. With promote-to, the
     verified digest is also tagged under that name (main's commit SHA, which no
     pull request can know in advance) for the deploy. Needs a checkout, a registry
-    login and GH_TOKEN with attestations and contents read.
+    login and GH_TOKEN with attestations and contents read. A private repository has no
+    attestations on a personal account, so there an image counts by its tag alone.
 inputs:
     image:
         description: Image name without tag, e.g. ghcr.io/owner/app.
@@ -61,4 +62,5 @@ runs:
               TAG: ${{ inputs.tag }}
               PROMOTE_TO: ${{ inputs.promote-to }}
               DEPLOY_PATHS: ${{ inputs.deploy-paths }}
+              REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
           run: '"$GITHUB_ACTION_PATH/tag.sh"'
