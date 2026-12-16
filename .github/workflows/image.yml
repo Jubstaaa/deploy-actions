@@ -20,9 +20,13 @@ on:
                 type: string
                 default: ''
             infisical-project-slug:
-                description: 'Slug of the Infisical project (EU cloud) whose prod values at / the identity reads.'
+                description: 'Slug of the Infisical project (EU cloud) whose prod values at infisical-secret-path the identity reads.'
                 type: string
                 default: ''
+            infisical-secret-path:
+                description: 'Folder of that project to read, e.g. /myapp when one project holds the public values of several repositories.'
+                type: string
+                default: /
             push:
                 description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. A push to the default branch or of a tag reads and writes the layer cache <image>:buildcache-main only; every other run reads it and <image>:buildcache-pr and writes <image>:buildcache-pr, so a pull request build never feeds layers to main. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
                 type: boolean
@@ -125,6 +129,7 @@ jobs:
                   domain: https://eu.infisical.com
                   project-slug: ${{ inputs.infisical-project-slug }}
                   env-slug: prod
+                  secret-path: ${{ inputs.infisical-secret-path }}
             - name: Build every platform
               if: steps.tree.outputs.found != 'true' && inputs.platforms != '' && env.PUSH != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

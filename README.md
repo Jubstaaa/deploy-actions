@@ -283,7 +283,7 @@ jobs:
 | `image` | required | Image name without tag; without `push`, only the local name of the scanned build. |
 | `file` | `Dockerfile` | Dockerfile relative to the root, which is the build context. |
 | `build-args` | `''` | `KEY=value` lines. With `push` they must equal the `build-args` of `kamal-deploy`, because main deploys this build; use the passed `RELEASE_ID`, never the commit SHA. Never secrets. |
-| `infisical-identity-id`, `infisical-project-slug` | `''` | Read public build-time values from Infisical, see below. Must match `kamal-deploy`. |
+| `infisical-identity-id`, `infisical-project-slug`, `infisical-secret-path` | `''`, `''`, `/` | Read public build-time values from Infisical, see below. Must match `kamal-deploy`. |
 | `deploy-paths` | `''` | Pathspecs of what the image is built from; empty uses `lib/deploy-paths`. Must match `kamal-deploy`. |
 | `push` | `false` | Push and attest. Needs `packages: write`, `id-token: write` and `attestations: write`; scan only needs `contents: read`. |
 | `platforms` | `''` | Comma-separated target platforms, for example `linux/amd64,linux/arm64`; empty builds for the runner. A verified build of the same deploy paths is reused, so every push of the image uses the same platforms. Without `push` every platform is built and the runner's one is loaded and scanned. |
@@ -291,7 +291,7 @@ jobs:
 
 The optional secret `BUILD_SECRETS` holds BuildKit build secrets as `id=value` lines. A Dockerfile reads one with `RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN bun run build`; it never reaches a layer, the build arguments or the log. Pull requests from forks get no secrets, so the build must also pass without them.
 
-Public build-time values, such as `NEXT_PUBLIC_*` IDs, can come from Infisical instead of the workflow. `infisical-identity-id` names a machine identity with OIDC auth and `infisical-project-slug` the project (EU cloud) whose `prod` values at `/` it reads; [`Infisical/secrets-action`](https://github.com/Infisical/secrets-action) puts them in the environment of the build, and a `build-args` line that is only a name takes its value from there:
+Public build-time values, such as `NEXT_PUBLIC_*` IDs, can come from Infisical instead of the workflow. `infisical-identity-id` names a machine identity with OIDC auth and `infisical-project-slug` the project (EU cloud) whose `prod` values at `infisical-secret-path` it reads; [`Infisical/secrets-action`](https://github.com/Infisical/secrets-action) puts them in the environment of the build, and a `build-args` line that is only a name takes its value from there:
 
 ```yaml
       infisical-identity-id: 00000000-0000-0000-0000-000000000000
@@ -300,7 +300,7 @@ Public build-time values, such as `NEXT_PUBLIC_*` IDs, can come from Infisical i
         NEXT_PUBLIC_GA_ID
 ```
 
-Build arguments stay in the image history, so the project holds no secrets. Bind the identity to the subjects `repo:me/myapp:pull_request` and `repo:me/myapp:ref:refs/heads/main`. `image` reads the values only with `push: true`, and never for a pull request from a fork. A changed value reaches the site with the next build, because the content tag does not include it.
+Build arguments stay in the image history, so the project holds no secrets. Bind the identity to the subjects `repo:me/myapp:pull_request` and `repo:me/myapp:ref:refs/heads/main`. `image` reads the values only with `push: true`, and never for a pull request from a fork. A changed value reaches the site with the next build, because the content tag does not include it. One project can hold the public values of every repository, a folder each, read by one identity bound to the claim `repository_owner_id`; every repository of the account can then read all of it, which is fine for public values only. `cloudflare-deploy` and `tauri-release` take the same three inputs when the calling job grants `id-token: write`; the values are in the environment of the build.
 
 A public multi-arch release on a version tag, pushed with semver tags and `latest`:
 

@@ -48,9 +48,13 @@ on:
                 type: string
                 default: ''
             infisical-project-slug:
-                description: 'Slug of the Infisical project (EU cloud) whose prod values at / the identity reads.'
+                description: 'Slug of the Infisical project (EU cloud) whose prod values at infisical-secret-path the identity reads.'
                 type: string
                 default: ''
+            infisical-secret-path:
+                description: 'Folder of that project to read, e.g. /myapp when one project holds the public values of several repositories.'
+                type: string
+                default: /
             infisical-deploy-identity-id:
                 description: 'Infisical machine identity (OIDC auth) of the deploy job, bound to the environment; it reads DO_HOST, DO_KNOWN_HOSTS and CLOUDFLARE_PURGE_TOKEN from infisical-deploy-project-slug. A value found there wins over the secret of the same name. Empty reads nothing.'
                 type: string
@@ -149,6 +153,7 @@ jobs:
                   domain: https://eu.infisical.com
                   project-slug: ${{ inputs.infisical-project-slug }}
                   env-slug: prod
+                  secret-path: ${{ inputs.infisical-secret-path }}
             - id: build
               if: steps.tree.outputs.found != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
