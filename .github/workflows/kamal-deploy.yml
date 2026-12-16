@@ -12,7 +12,7 @@ on:
                 type: string
                 default: ''
             environment:
-                description: 'GitHub environment of the deploy job; it holds DO_HOST, DO_KNOWN_HOSTS, KAMAL_SSH_KEY and CLOUDFLARE_PURGE_TOKEN.'
+                description: 'GitHub environment of the deploy job; it holds KAMAL_SSH_KEY and, unless infisical-deploy-identity-id reads them, DO_HOST, DO_KNOWN_HOSTS and CLOUDFLARE_PURGE_TOKEN.'
                 type: string
                 default: Production
             ci-result:
@@ -51,6 +51,14 @@ on:
                 description: 'Slug of the Infisical project (EU cloud) whose prod values at / the identity reads.'
                 type: string
                 default: ''
+            infisical-deploy-identity-id:
+                description: 'Infisical machine identity (OIDC auth) of the deploy job, bound to the environment; it reads DO_HOST, DO_KNOWN_HOSTS and CLOUDFLARE_PURGE_TOKEN from infisical-deploy-project-slug. A value found there wins over the secret of the same name. Empty reads nothing.'
+                type: string
+                default: ''
+            infisical-deploy-project-slug:
+                description: 'Slug of the Infisical project (EU cloud) whose prod values at / that identity reads. Every value there enters the environment of the deploy job, so keep only these in it.'
+                type: string
+                default: ''
             deploy-paths:
                 description: 'Git pathspecs, one per line, of the files the image is built from; empty uses the shared list in lib/deploy-paths. Pass the same value to image.yml.'
                 type: string
@@ -65,16 +73,16 @@ on:
                 default: ''
         secrets:
             DO_HOST:
-                description: 'Host to deploy to.'
-                required: true
+                description: 'Host to deploy to. Needed unless Infisical holds it.'
+                required: false
             DO_KNOWN_HOSTS:
-                description: "The host's known_hosts line(s)."
-                required: true
+                description: "The host's known_hosts line(s). Needed unless Infisical holds them."
+                required: false
             KAMAL_SSH_KEY:
                 description: 'Private key of the deploy user.'
                 required: true
             CLOUDFLARE_PURGE_TOKEN:
-                description: 'Cloudflare token with Cache Purge on cloudflare-zone-id.'
+                description: 'Cloudflare token with Cache Purge on cloudflare-zone-id. Needed for a purge unless Infisical holds it.'
                 required: false
             BUILD_SECRETS:
                 description: 'BuildKit build secrets, id=value lines, for the image built on main; pass the same as to image.yml.'
@@ -183,6 +191,7 @@ jobs:
             contents: read
             packages: read
             attestations: read
+            id-token: write
         outputs:
             deployed: ${{ steps.kamal.outputs.deployed }}
         env:
@@ -231,12 +240,21 @@ jobs:
               run: |
                   echo "::error::$IMAGE:$VERSION does not exist or has no provenance attestation from that commit's tree"
                   exit 1
+            - name: Read the host values from Infisical
+              if: inputs.infisical-deploy-identity-id != ''
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ inputs.infisical-deploy-identity-id }}
+                  domain: https://eu.infisical.com
+                  project-slug: ${{ inputs.infisical-deploy-project-slug }}
+                  env-slug: prod
             - uses: ./.deploy-actions/ssh
               with:
-                  host: ${{ secrets.DO_HOST }}
+                  host: ${{ env.DO_HOST || secrets.DO_HOST }}
                   user: deploy
                   key: ${{ secrets.KAMAL_SSH_KEY }}
-                  known-hosts: ${{ secrets.DO_KNOWN_HOSTS }}
+                  known-hosts: ${{ env.DO_KNOWN_HOSTS || secrets.DO_KNOWN_HOSTS }}
             - id: kamal
               uses: ./.deploy-actions/kamal
               with:
@@ -251,7 +269,7 @@ jobs:
                   deploy-paths: ${{ inputs.deploy-paths }}
                   cloudflare-zone-id: ${{ inputs.cloudflare-zone-id }}
                   cloudflare-purge-hosts: ${{ inputs.cloudflare-purge-hosts }}
-                  cloudflare-purge-token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+                  cloudflare-purge-token: ${{ env.CLOUDFLARE_PURGE_TOKEN || secrets.CLOUDFLARE_PURGE_TOKEN }}
 
     alert:
         needs: [image, deploy]

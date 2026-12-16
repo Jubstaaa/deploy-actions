@@ -475,6 +475,7 @@ jobs:
 ```
 
 - The secrets live in the environment (`environment`, default `Production`). GitHub hands an environment secret to a called workflow only under its own name, so they are called `DO_HOST`, `DO_KNOWN_HOSTS`, `KAMAL_SSH_KEY` and, with `cloudflare-zone-id` and `cloudflare-purge-hosts`, `CLOUDFLARE_PURGE_TOKEN`.
+- Values that several apps on one host share can live once in Infisical instead of in every repository: `infisical-deploy-identity-id` names a machine identity with OIDC auth and `infisical-deploy-project-slug` the project (EU cloud) whose `prod` values at `/` the deploy job reads, named `DO_HOST`, `DO_KNOWN_HOSTS` and `CLOUDFLARE_PURGE_TOKEN`. A value found there wins over the secret of the same name, which the caller then no longer passes. Bind the identity to the environment, subject `repo:me/myapp:environment:Production`, so only the branches that environment allows can read them. `KAMAL_SSH_KEY` stays a secret of each repository: with a key per app, one can be revoked alone.
 - `BUILD_SECRETS` hands BuildKit build secrets to the image built on `main`, as in [`image`](#image-reusable-workflow); pass the same lines to both.
 - `infisical-identity-id` and `infisical-project-slug` read public build-time values from Infisical for that build, as in [`image`](#image-reusable-workflow).
 - The repository's `ci.yml` builds its image on pull requests; on `main` the `image` job builds when the pull request's image cannot be reused, for example after merging a branch that was behind.
