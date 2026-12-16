@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.8.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.8.0...v8.8.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **image-tag:** support private repositories, which have no attestations ([#251](https://github.com/Jubstaaa/deploy-actions/issues/251)) ([75194a6](https://github.com/Jubstaaa/deploy-actions/commit/75194a600a3ee503b5d52454816949d286bdb1ba))
+
 ## [8.8.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.7.1...v8.8.0) (2026-12-16)
 
 
