@@ -169,3 +169,23 @@ commit() {
     TAG=$sha run "$script"
     [ "$(grep -c 'imagetools inspect' "$FAKE_LOG")" -eq 1 ]
 }
+
+@test "a private repository, which has no attestations, trusts an image by its tag" {
+    FAKE_IMAGE_DIGEST=$digest REPOSITORY_PRIVATE=true PROMOTE_TO=main-sha run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx "found=true" "$GITHUB_OUTPUT"
+    grep -qx "digest=$digest" "$GITHUB_OUTPUT"
+    grep -qx "skopeo copy --quiet --all --preserve-digests docker://$IMAGE@$digest docker://$IMAGE:main-sha" "$FAKE_LOG"
+    ! grep -q attestation "$FAKE_LOG"
+}
+
+@test "a missing image of a private repository is built" {
+    REPOSITORY_PRIVATE=true run "$script"
+    [ "$status" -eq 0 ]
+    grep -qx "found=false" "$GITHUB_OUTPUT"
+}
+
+@test "a public repository still needs the attestation" {
+    FAKE_IMAGE_DIGEST=$digest REPOSITORY_PRIVATE=false run "$script"
+    grep -qx "found=false" "$GITHUB_OUTPUT"
+}

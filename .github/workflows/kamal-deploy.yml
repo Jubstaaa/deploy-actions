@@ -162,7 +162,7 @@ jobs:
               uses: ./.deploy-actions/image-scan
               with:
                   image: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
-            - if: steps.tree.outputs.found != 'true'
+            - if: steps.tree.outputs.found != 'true' && !github.event.repository.private
               uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
               with:
                   subject-name: ${{ inputs.image }}
@@ -229,7 +229,7 @@ jobs:
               env:
                   IMAGE: ${{ inputs.image }}
               run: |
-                  echo "::error::$IMAGE:$VERSION has no provenance attestation from that commit's tree"
+                  echo "::error::$IMAGE:$VERSION does not exist or has no provenance attestation from that commit's tree"
                   exit 1
             - uses: ./.deploy-actions/ssh
               with:

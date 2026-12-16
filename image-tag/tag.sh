@@ -39,6 +39,11 @@ verified_tag=$tag
 for candidate in "${candidates[@]}"; do
     digest=$(docker buildx imagetools inspect "$IMAGE:$candidate" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty') || digest=''
     [[ -n "$digest" ]] || continue
+    if [[ "${REPOSITORY_PRIVATE:-}" == true ]]; then
+        found=true
+        verified_tag=$candidate
+        break
+    fi
     sources=$(gh attestation verify "oci://$IMAGE@$digest" --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners --cert-identity-regex "$signers" --format json \
         --jq '.[].verificationResult.signature.certificate.sourceRepositoryDigest' 2>/dev/null) || sources=''
     for sha in $sources; do
@@ -63,4 +68,5 @@ fi
     echo "found=$found"
     echo "digest=$([[ "$found" == true ]] && echo "$digest")"
 } >>"$GITHUB_OUTPUT"
+[[ "$found" != true || "${REPOSITORY_PRIVATE:-}" != true ]] || echo "::notice::$IMAGE:$verified_tag is trusted by its tag alone: GitHub has no attestations for this private repository"
 echo "$IMAGE:$verified_tag verified: $found"
