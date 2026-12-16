@@ -43,6 +43,14 @@ on:
                 description: 'Build arguments, KEY=value lines, for the image built on main when no verified pull-request image has these deploy paths. RELEASE_ID is always passed, the content hash of deploy-paths, as image.yml does on the pull request. Values are recorded in the run log, so never secrets.'
                 type: string
                 default: ''
+            infisical-identity-id:
+                description: 'Infisical machine identity (OIDC auth) that reads the values of infisical-project-slug; they become environment variables of the build step, so a build-args line that is only a name takes its value from there. Public build-time values only, because build arguments stay in the image history. Empty reads nothing.'
+                type: string
+                default: ''
+            infisical-project-slug:
+                description: 'Slug of the Infisical project (EU cloud) whose prod values at / the identity reads.'
+                type: string
+                default: ''
             deploy-paths:
                 description: 'Git pathspecs, one per line, of the files the image is built from; empty uses the shared list in lib/deploy-paths. Pass the same value to image.yml.'
                 type: string
@@ -124,6 +132,15 @@ jobs:
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
               with:
                   cleanup: false
+            - name: Read the build values from Infisical
+              if: steps.tree.outputs.found != 'true' && inputs.infisical-identity-id != ''
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ inputs.infisical-identity-id }}
+                  domain: https://eu.infisical.com
+                  project-slug: ${{ inputs.infisical-project-slug }}
+                  env-slug: prod
             - id: build
               if: steps.tree.outputs.found != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

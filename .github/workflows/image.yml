@@ -15,6 +15,14 @@ on:
                 description: 'Build arguments, KEY=value lines. With push they must equal the build-args kamal-deploy uses on main, because main deploys this build. RELEASE_ID is always passed: the content hash of deploy-paths, the same on the pull request and on main, so use it instead of the commit SHA. Values are recorded in the run log, so never secrets.'
                 type: string
                 default: ''
+            infisical-identity-id:
+                description: 'Infisical machine identity (OIDC auth) that reads the values of infisical-project-slug; they become environment variables of the build step, so a build-args line that is only a name takes its value from there. Public build-time values only, because build arguments stay in the image history. Empty reads nothing.'
+                type: string
+                default: ''
+            infisical-project-slug:
+                description: 'Slug of the Infisical project (EU cloud) whose prod values at / the identity reads.'
+                type: string
+                default: ''
             push:
                 description: 'Push the build under the content hash of deploy-paths, scan the pushed digest and attest it, so kamal-deploy on main deploys this build instead of building again. A push to the default branch or of a tag reads and writes the layer cache <image>:buildcache-main only; every other run reads it and <image>:buildcache-pr and writes <image>:buildcache-pr, so a pull request build never feeds layers to main. Pull requests from forks never push. Needs packages: write, id-token: write and attestations: write.'
                 type: boolean
@@ -108,6 +116,15 @@ jobs:
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
               with:
                   cleanup: false
+            - name: Read the build values from Infisical
+              if: steps.tree.outputs.found != 'true' && inputs.infisical-identity-id != '' && env.PUSH == 'true'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ inputs.infisical-identity-id }}
+                  domain: https://eu.infisical.com
+                  project-slug: ${{ inputs.infisical-project-slug }}
+                  env-slug: prod
             - name: Build every platform
               if: steps.tree.outputs.found != 'true' && inputs.platforms != '' && env.PUSH != 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
