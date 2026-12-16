@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.9.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.8.1...v8.9.0) (2026-12-16)
+
+
+### Features
+
+* **kamal-deploy:** read the shared host values from Infisical ([#253](https://github.com/Jubstaaa/deploy-actions/issues/253)) ([d29d578](https://github.com/Jubstaaa/deploy-actions/commit/d29d5781555d433970dd54e0c4ad152f0971226f))
+
 ## [8.8.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.8.0...v8.8.1) (2026-12-16)
 
 
