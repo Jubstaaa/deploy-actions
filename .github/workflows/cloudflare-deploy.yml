@@ -39,6 +39,18 @@ on:
                 description: 'Extra environment for the build and check scripts, as KEY=value lines. Values are recorded in the run log, so never secrets.'
                 type: string
                 default: ''
+            infisical-identity-id:
+                description: 'Infisical machine identity (OIDC auth) that reads the values of infisical-project-slug into the environment of the build. Public build-time values only. The calling job then grants id-token: write. Empty reads nothing.'
+                type: string
+                default: ''
+            infisical-project-slug:
+                description: 'Slug of the Infisical project (EU cloud) whose prod values at infisical-secret-path the identity reads.'
+                type: string
+                default: ''
+            infisical-secret-path:
+                description: 'Folder of that project to read, e.g. /myapp when one project holds the public values of several repositories.'
+                type: string
+                default: /
             config:
                 description: "wrangler config of the site, when it is not the one wrangler finds by itself."
                 type: string
@@ -61,9 +73,6 @@ on:
             BUILD_SECRETS:
                 description: 'Build-time secrets, KEY=value lines, exported to the build script only and masked in the run log, e.g. SENTRY_AUTH_TOKEN for a source map upload.'
                 required: false
-
-permissions:
-    contents: read
 
 jobs:
     deploy:
@@ -93,6 +102,16 @@ jobs:
                   runtime: ${{ inputs.runtime }}
                   node-version-file: ${{ inputs.node-version-file }}
                   working-directory: ${{ inputs.working-directory }}
+            - name: Read the build values from Infisical
+              if: inputs.infisical-identity-id != ''
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ inputs.infisical-identity-id }}
+                  domain: https://eu.infisical.com
+                  project-slug: ${{ inputs.infisical-project-slug }}
+                  env-slug: prod
+                  secret-path: ${{ inputs.infisical-secret-path }}
             - uses: ./.deploy-actions/run-script
               with:
                   run: ${{ steps.runtime.outputs.run }}
