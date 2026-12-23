@@ -27,7 +27,8 @@ require_hostname() {
 }
 
 require_purge_or_none() {
-    [[ -z "$1$2$3" ]] && return 0
+    # A token alone asks for nothing: apps that share one Infisical project all receive it.
+    [[ -z "$1$2" ]] && return 0
     [[ -n "$1" && -n "$2" && -n "$3" ]] ||
         fail "purging needs cloudflare-zone-id, cloudflare-purge-hosts and cloudflare-purge-token together"
     require_zone_id cloudflare-zone-id "$1"

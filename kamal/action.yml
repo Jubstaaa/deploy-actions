@@ -61,7 +61,7 @@ inputs:
     cloudflare-zone-id:
         description: >-
             Cloudflare zone of the hosts to purge after a successful deploy, so an edge-cached page is
-            replaced at once. Purging needs all three cloudflare inputs; leave all three empty to skip it.
+            replaced at once. Purging needs all three cloudflare inputs; leave the zone and hosts empty to skip it.
         required: false
         default: ''
     cloudflare-purge-hosts:
