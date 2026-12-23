@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.10.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.10.0...v8.10.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **kamal:** deploy when only the shared purge token is set ([#259](https://github.com/Jubstaaa/deploy-actions/issues/259)) ([e6ce58e](https://github.com/Jubstaaa/deploy-actions/commit/e6ce58eab0e5bf0d31c589ab544e9ad951bbe304))
+
 ## [8.10.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.9.0...v8.10.0) (2026-12-16)
 
 
