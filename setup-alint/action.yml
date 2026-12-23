@@ -8,7 +8,7 @@ inputs:
         description: alint version.
         required: false
         # renovate: datasource=npm depName=@asamarts/alint-linux-x64
-        default: 0.23.0
+        default: 0.24.0
     sha256:
         description: Optional SHA-256 of the @asamarts/alint-linux-x64 npm tarball of that version, checked on top of npm's integrity check.
         required: false
