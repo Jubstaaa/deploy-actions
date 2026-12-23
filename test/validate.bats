@@ -42,6 +42,11 @@ check() {
     [ "$status" -eq 0 ]
 }
 
+@test "require_purge_or_none skips when only the shared token is set" {
+    check require_purge_or_none '' '' token
+    [ "$status" -eq 0 ]
+}
+
 @test "require_purge_or_none refuses a partial purge so a missing secret never skips it silently" {
     zone=$(printf 'a%.0s' {1..32})
     check require_purge_or_none "$zone" 'site.example.com' ''
