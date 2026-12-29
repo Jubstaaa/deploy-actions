@@ -121,7 +121,7 @@ permissions:
     contents: read
 
 env:
-    JUBSTAA_CONFIG_VERSION: 5.4.0
+    JUBSTAA_CONFIG_VERSION: 5.4.1
     HADOLINT_IMAGE: ghcr.io/hadolint/hadolint:v2.18.0@sha256:e4093683fae651e75680fc691340cc9c1b800f207c9f7a87e60d25658bd8ae57
 
 jobs:
