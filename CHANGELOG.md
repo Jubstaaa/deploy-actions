@@ -2,6 +2,13 @@
 
 All notable changes to these actions. Versions follow [Semantic Versioning](https://semver.org/); consumers pin a release by commit SHA.
 
+## [8.11.0](https://github.com/Jubstaaa/deploy-actions/compare/v8.10.1...v8.11.0) (2027-01-01)
+
+
+### Features
+
+* **quality-gate:** skip release pull requests and already gated merges ([#265](https://github.com/Jubstaaa/deploy-actions/issues/265)) ([1345463](https://github.com/Jubstaaa/deploy-actions/commit/134546359862809d55ac032449aede8b300c71bb))
+
 ## [8.10.1](https://github.com/Jubstaaa/deploy-actions/compare/v8.10.0...v8.10.1) (2026-12-23)
 
 
