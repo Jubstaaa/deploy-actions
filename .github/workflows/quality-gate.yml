@@ -125,7 +125,37 @@ env:
     HADOLINT_IMAGE: ghcr.io/hadolint/hadolint:v2.18.0@sha256:e4093683fae651e75680fc691340cc9c1b800f207c9f7a87e60d25658bd8ae57
 
 jobs:
+    scope:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            skip: ${{ steps.scope.outputs.skip }}
+        steps:
+            - id: scope
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_PR: >-
+                      ${{ github.event_name == 'pull_request' &&
+                      startsWith(github.head_ref, 'release-please--') &&
+                      github.event.pull_request.head.repo.full_name == github.repository &&
+                      github.event.pull_request.user.type == 'Bot' }}
+                  MESSAGE: ${{ github.event.head_commit.message }}
+              run: |
+                  skip=false
+                  subject=${MESSAGE%%$'\n'*}
+                  if [[ "$RELEASE_PR" == true ]]; then
+                      skip=true
+                  elif [[ "$GITHUB_EVENT_NAME" == push && "$subject" =~ \(#([0-9]+)\)$ ]]; then
+                      tree() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .commit.tree.sha; }
+                      merged=$(tree "$GITHUB_SHA") && tested=$(tree "refs/pull/${BASH_REMATCH[1]}/head") &&
+                          [[ "$merged" == "$tested" ]] && skip=true
+                  fi
+                  echo "skip=$skip" >> "$GITHUB_OUTPUT"
+                  echo "skip=$skip"
+
     gate:
+        needs: scope
+        if: needs.scope.outputs.skip != 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         concurrency:

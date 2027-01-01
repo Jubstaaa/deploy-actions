@@ -82,6 +82,8 @@ Rollback is a separate `workflow_dispatch` workflow that calls the same deploy w
 
 ### `quality-gate` (reusable workflow)
 
+A `scope` job skips the gate where it would only repeat itself: on a release pull request (a `release-please--` branch of this repository, opened by a bot), and on a push whose squash commit has the same tree as the head of the pull request in its subject, `(#123)`. A merge of a pull request that was behind `main` has another tree, so the gate runs. A skipped run saves no Turbo cache.
+
 The pull-request gate. The caller names the job `gate` and adds a `check` job that the branch ruleset requires:
 
 ```yaml
