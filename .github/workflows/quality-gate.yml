@@ -131,9 +131,6 @@ jobs:
         outputs:
             skip: ${{ steps.scope.outputs.skip }}
         steps:
-            # Skips the gate where it would only repeat itself: a release pull request carries
-            # version numbers and a changelog, and a squash merge with the tree of its pull
-            # request head is code the pull request already gated. contents: read is enough.
             - id: scope
               env:
                   GH_TOKEN: ${{ github.token }}
